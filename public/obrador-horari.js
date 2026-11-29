@@ -18,7 +18,8 @@ DEPT.horari = 'Administració';
 const _navHo = navHtml;
 navHtml = function (r) {
   if (horariActiu()) return _navHo(r);
-  const g = NAV.find((x) => x.items.some((i) => i[0] === 'horari')), i = g.items.findIndex((x) => x[0] === 'horari'), it = g.items.splice(i, 1)[0];
+  const g = NAV.find((x) => x.items.some((i) => i[0] === 'horari')); if (!g) return _navHo(r);
+  const i = g.items.findIndex((x) => x[0] === 'horari'), it = g.items.splice(i, 1)[0];
   try { return _navHo(r); } finally { g.items.splice(i, 0, it); }
 };
 const _routeHo = route;

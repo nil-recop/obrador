@@ -20,13 +20,13 @@
 })();
 
 /* ---------- Menú ---------- */
-const DEPT = { obres: 'Obres', partides: 'Obres', modificats: 'Obres', certificacions: 'Obres', parts: 'Obres', comandes: 'Compres', proformes: 'Compres', factures: 'Compres', ofertes: 'Compres', gestio: 'Control', valors: 'Control', oportunitats: 'Licitació', estudis: 'Licitació', banc: 'Licitació', tercers: 'Empresa', personal: 'Empresa', actius: 'Empresa', qualitat: 'Empresa', documents: 'Empresa' };
+const DEPT = { obres: 'Obres', partides: 'Obres', modificats: 'Obres', certificacions: 'Obres', parts: 'Obres', comandes: 'Compres', proformes: 'Compres', factures: 'Compres', ofertes: 'Compres', gestio: 'Control', valors: 'Control', oportunitats: 'Estudis', estudis: 'Estudis', banc: 'Estudis', tercers: 'Empresa', personal: 'Empresa', actius: 'Empresa', qualitat: 'Empresa', documents: 'Empresa' };
 (() => {
   const tot = {}; NAV.forEach((g) => g.items.forEach((i) => { tot[i[0]] = i; }));
   tot.valors = ['valors', 'Valors predeterminats', 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'];
   tot.banc = ['banc', "Banc d'ofertes", 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6'];
   if (tot.tercers) tot.tercers = ['tercers', 'Subcontractistes', tot.tercers[2]];
-  const grups = [[null, ['tauler']], ['Obres', ['obres', 'partides', 'modificats', 'certificacions', 'parts']], ['Compres', ['comandes', 'proformes', 'factures', 'ofertes']], ['Control', ['gestio', 'valors']], ['Licitació', ['oportunitats', 'estudis', 'banc']], ['Empresa', ['tercers', 'personal', 'actius', 'qualitat', 'documents']]];
+  const grups = [[null, ['tauler']], ['Obres', ['obres', 'partides', 'modificats', 'certificacions', 'parts']], ['Compres', ['comandes', 'proformes', 'factures', 'ofertes']], ['Control', ['gestio', 'valors']], ['Estudis', ['oportunitats', 'estudis', 'banc']], ['Empresa', ['tercers', 'personal', 'actius', 'qualitat', 'documents']]];
   const usats = new Set(grups.flatMap((g) => g[1])), resta = Object.keys(tot).filter((k) => !usats.has(k));
   const nou = grups.map(([g, ks]) => ({ g, items: ks.map((k) => tot[k]).filter(Boolean) }));
   if (resta.length) nou[nou.length - 1].items.push(...resta.map((k) => tot[k]));
@@ -83,7 +83,7 @@ function bancHtml() {
     .sort((a, b) => b.any.localeCompare(a.any) || a.desc.localeCompare(b.desc, 'ca') || a.preu - b.preu);
   const max = 400, sel = (id, k, opts, buit) => `<select id="${id}" data-banc="${k}" aria-label="${esc(buit)}"><option value="">${esc(buit)}</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${BANC[k] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   const lliures = S.bancOfertes.slice().sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')));
-  return `<div class="head"><div><div class="eyebrow">Licitació</div><h1>Banc d'ofertes</h1></div><span class="sp"></span>${CANWRITE ? '<button class="btn pri" data-act="boNou">+ Oferta sense obra</button>' : ''}</div>
+  return `<div class="head"><div><div class="eyebrow">Estudis</div><h1>Banc d'ofertes</h1></div><span class="sp"></span>${CANWRITE ? '<button class="btn pri" data-act="boNou">+ Oferta sense obra</button>' : ''}</div>
   <div class="small" style="margin:-4px 0 12px">Preus unitaris de totes les ofertes rebudes: els dels comparatius de les obres i els de les ofertes que entres aquí sense obra. Mira l'any de l'oferta per saber si el preu encara és vàlid.</div>
   <div class="tools"><input type="search" id="banc-q" data-banc="q" value="${esc(BANC.q)}" placeholder="Cerca partida, proveïdor, activitat…" aria-label="Cerca al banc d'ofertes">
    ${sel('banc-any', 'any', anys.map((a) => [a, a]), 'Tots els anys')}${sel('banc-tipus', 'tipus', tipus.map((t) => [t, t]), 'Tots els tipus')}${sel('banc-font', 'font', [['comp', 'Comparatius d\'obra'], ['lliure', 'Ofertes sense obra']], 'Totes les ofertes')}
