@@ -48,7 +48,7 @@ openForm = function (mk, id, def) { _openV(mk, id, def); vesteix(); };
 /* ---------- Taules que caben ---------- */
 function ajusta() {
   document.querySelectorAll('#view table,#drawerHost table').forEach((t) => {
-    const w = t.parentElement; if (!w || !w.clientWidth) return;
+    const w = t.parentElement; if (!w || !w.clientWidth || t.matches('.gantt,.carrega')) return;
     const cap = [...t.querySelectorAll('thead th')].map((x) => x.innerHTML.replace(/<br>/g, ' ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').trim());
     t.classList.remove('comp', 'fitxes');
     const sobra = () => t.scrollWidth > w.clientWidth + 1 || t.offsetWidth > w.clientWidth + 1;

@@ -39,10 +39,11 @@ const ObradorLectura = (() => {
         else cel.push({ s: i.s, x: i.x, w: i.w });
       });
       cel.forEach((c) => { c.s = c.s.replace(/\s+/g, ' ').trim(); });
-      return { cel, text: cel.map((c) => c.s).join('  ') };
+      return { cel, text: cel.map((c) => c.s).join('  '), y: l.y };
     });
   }
-  async function linies(blob, avisa) {
+  /* opts.totes: totes les pàgines (fins a 30), per llegir les partides d'una oferta; cada línia porta la pàgina (pg) */
+  async function linies(blob, avisa, opts = {}) {
     const out = [];
     let escanejat = false;
     const deOcr = async (img) => {
@@ -51,18 +52,19 @@ const ObradorLectura = (() => {
       const { data } = await (await ocr()).recognize(img);
       return agrupa((data.words || []).map((w) => ({ s: w.text, x: w.bbox.x0, y: (w.bbox.y0 + w.bbox.y1) / 2, w: w.bbox.x1 - w.bbox.x0, h: w.bbox.y1 - w.bbox.y0 })));
     };
-    if (/^image\//.test(blob.type)) { out.push(...await deOcr(blob)); return { linies: out, escanejat }; }
+    if (/^image\//.test(blob.type)) { out.push(...(await deOcr(blob)).map((l) => ({ ...l, pg: 1 }))); return { linies: out, escanejat }; }
     const doc = await obrePdf(blob), n = doc.numPages;
-    const pags = n <= 4 ? [...Array(n).keys()].map((i) => i + 1) : [1, 2, n - 1, n];
+    const pags = n <= 4 || opts.totes ? [...Array(Math.min(n, 30)).keys()].map((i) => i + 1) : [1, 2, n - 1, n];
     for (const i of pags) {
       const p = await doc.getPage(i), vp = p.getViewport({ scale: 1 }), tc = await p.getTextContent();
       const its = tc.items.filter((t) => t.str).map((t) => { const [x, y] = vp.convertToViewportPoint(t.transform[4], t.transform[5]); return { s: t.str, x, y, w: t.width, h: Math.hypot(t.transform[2], t.transform[3]) || 8 }; });
-      if (its.reduce((a, t) => a + t.s.trim().length, 0) > 40) out.push(...agrupa(its));
+      if (its.reduce((a, t) => a + t.s.trim().length, 0) > 40) out.push(...agrupa(its).map((l) => ({ ...l, pg: i })));
       else {
+        if (avisa && opts.totes) avisa(`Llegint la pàgina ${i} de ${n} (és una imatge)…`);
         const v2 = p.getViewport({ scale: 2.2 }), c = document.createElement('canvas');
         c.width = v2.width; c.height = v2.height;
         await p.render({ canvasContext: c.getContext('2d'), viewport: v2, intent: 'print' }).promise;
-        out.push(...await deOcr(c));
+        out.push(...(await deOcr(c)).map((l) => ({ ...l, pg: i, cel: l.cel.map((q) => ({ ...q, x: q.x / 2.2, w: q.w / 2.2 })) })));
       }
     }
     doc.destroy();

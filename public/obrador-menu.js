@@ -12,7 +12,7 @@ navHtml = function (r) {
   const am = menuAmagats(), tots = NAV.slice(), treu = tots.filter((g) => g.g && am.has(g.g));
   NAV.splice(0, NAV.length, ...tots.filter((g) => !treu.includes(g)));
   let h; try { h = _navMenu(r); } finally { NAV.splice(0, NAV.length, ...tots); }
-  return h + `<button class="menu-pers" data-act="menuPers" type="button">Personalitza el menú${treu.length ? ` · ${treu.length} amagat${treu.length > 1 ? 's' : ''}` : ''}</button>`;
+  return h + `<button class="menu-pers" data-act="menuPers" type="button">Personalitza el menú</button>`;
 };
 document.addEventListener('click', async (e) => {
   const a = e.target.closest('[data-act]'); if (!a) return; const t = a.dataset.act;

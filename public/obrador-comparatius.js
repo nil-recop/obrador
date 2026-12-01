@@ -10,7 +10,7 @@ M.ofertes = { t: 'Comparatius', s: 'comparatiu', pref: 'CMP', tit: 'nom', camps:
 (() => {
   NAV.forEach((g) => g.items.forEach((i) => { if (i[0] === 'ofertes') i[1] = 'Comparatius'; }));
   const s = document.createElement('style');
-  s.textContent = `.cpt{table-layout:auto}.cpt td,.cpt th{padding:4px 5px;vertical-align:top}.cpt .ed{min-width:0;width:100%}.cpt td.best{background:color-mix(in srgb,var(--ok) 16%,transparent)}.cpt td.falta{background:color-mix(in srgb,var(--warn) 12%,transparent)}.cpt .l2{display:block;font-size:11.5px;color:var(--muted);text-align:right;white-space:nowrap}.cpt .desc{font-size:12.5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.cpt tr.tot td{font-weight:600;border-top:1px solid var(--line)}.cpt tr.sec td{background:var(--bg);font-weight:600;font-size:12px}.cpt th.pv{min-width:92px}.cpt input[data-cpl=am],.cpt input[data-cpa=am]{min-width:80px}.cpt input[data-cpl=ut],.cpt input[data-cpa=ut]{min-width:42px}.cpt input[data-cpl=codi]{min-width:70px}textarea[data-cp=comentaris]{min-height:38px;height:38px}.cpcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:10px}.cpcard{border:1px solid var(--line);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:6px}.cpcard.adj{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}.cpcard label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}.cpcard .duo{display:grid;grid-template-columns:1fr 1fr;gap:6px}.cpsel tr.cap td{font-weight:600;background:var(--bg)}`;
+  s.textContent = `.cpt{table-layout:auto}.cpt td,.cpt th{padding:4px 5px;vertical-align:top}.cpt .ed{min-width:0;width:100%}.cpt td.best{background:color-mix(in srgb,var(--ok) 16%,transparent)}.cpt td.falta{background:color-mix(in srgb,var(--warn) 12%,transparent)}.cpt .l2{display:block;font-size:11.5px;color:var(--muted);text-align:right;white-space:nowrap}.cpt .desc{font-size:12.5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.cpt tr.tot td{font-weight:600;border-top:1px solid var(--line)}.cpt tr.sec td{background:var(--bg);font-weight:600;font-size:12px}.cpt th.pv{min-width:92px}.cpt input[data-cpl=am],.cpt input[data-cpa=am]{min-width:80px}.cpt input[data-cpl=ut],.cpt input[data-cpa=ut]{min-width:42px}.cpt input[data-cpl=codi]{min-width:70px}textarea[data-cp=comentaris]{min-height:38px;height:38px}.cpcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:10px}.cpcard{border:1px solid var(--line);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:6px}.cpcard.adj{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}.cpcard label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}.cpcard .duo{display:grid;grid-template-columns:1fr 1fr;gap:6px}.cpsel tr.cap td{font-weight:600;background:var(--bg)}.cpt td.dubte{background:color-mix(in srgb,#f59e0b 20%,transparent);box-shadow:inset 0 0 0 2px #f59e0b}.cpt td.novaof{box-shadow:inset 0 0 0 2px var(--accent)}.cpt .marca{display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:11px;color:#b45309;margin-top:2px}.cpt td.novaof .marca{color:var(--accent)}.cpt .marca .ok{border:1px solid currentColor;background:none;color:inherit;border-radius:3px;font:inherit;font-size:10.5px;padding:0 4px;cursor:pointer}.cpavis{border:1px solid #f59e0b;background:color-mix(in srgb,#f59e0b 10%,transparent);border-radius:6px;padding:8px 10px;margin:0 14px 10px;font-size:13px}`;
   document.head.append(s);
 })();
 
@@ -113,9 +113,9 @@ function cpHtml() {
   const hd = (k, l, t = '') => camp(l, cpIn(`data-cp="${k}" ${t ? `type="${t}"` : ''}`, d[k], 'txt'));
   const provTh = P.map((p, i) => `<th class="pv num">${esc(p.nom || 'Proveïdor ' + (i + 1))}</th>`).join('');
   const fila = (l, i) => `<tr style="cursor:default" data-cl="${i}"><td class="code" style="white-space:nowrap">${l.pid ? esc(l.codi || '') : cpIn(`data-cpl="codi" aria-label="Codi"`, l.codi, 'txt', 'style="width:84px"')}</td>
-    <td style="min-width:180px">${l.pid ? `<span class="desc" title="${esc(l.desc || '')}">${esc(l.desc || '')}</span>` : cpIn(`data-cpl="desc" aria-label="Descripció"`, l.desc, 'txt')}</td>
+    <td style="min-width:180px">${l.pid ? `<span class="desc" title="${esc(l.desc || '')}">${esc(l.desc || '')}</span>` : cpIn(`data-cpl="desc" aria-label="Descripció"`, l.desc, 'txt')}${l.nova ? `<span class="l2" style="text-align:left;white-space:normal">Fila nova de l'oferta de ${esc((P.find((p) => p.id === l.nova) || {}).nom || 'un proveïdor')}</span>` : ''}</td>
     <td style="width:86px">${cpIn(`data-cpl="am" inputmode="decimal" aria-label="Amidament"`, typeof l.am === 'number' ? N3(l.am) : l.am)}</td><td style="width:54px">${cpIn(`data-cpl="ut" aria-label="Unitat"`, l.ut, 'txt')}</td>
-    ${P.map((p, j) => `<td data-cc="${j}">${cpIn(`data-cpp="${j}" aria-label="Preu de ${esc(p.nom || 'proveïdor')}"`, (p.pr || {})[l.id])}<span class="l2" data-ci="${j}"></span></td>`).join('')}
+    ${P.map((p, j) => { const mk = (p.marca || {})[l.id]; return `<td data-cc="${j}" class="${mk ? (mk.t === 'nova' ? 'novaof' : 'dubte') : ''}">${cpIn(`data-cpp="${j}" aria-label="Preu de ${esc(p.nom || 'proveïdor')}"`, (p.pr || {})[l.id])}<span class="l2" data-ci="${j}"></span>${mk ? `<span class="marca" title="${esc(mk.msg)}">${mk.t === 'nova' ? 'Fila nova' : 'Revisa'}<button type="button" class="ok" data-act="cpMarcaVeu" data-j="${j}" data-l="${esc(l.id)}" aria-label="Per què?">?</button>${dis ? '' : `<button type="button" class="ok" data-act="cpMarcaOk" data-j="${j}" data-l="${esc(l.id)}">D'acord</button>`}</span>` : ''}</td>`; }).join('')}
     <td>${cpIn(`data-cpl="pem" inputmode="decimal" aria-label="Preu PEC"`, typeof l.pem === 'number' ? fmtN(l.pem) : l.pem)}<span class="l2" data-cpem></span></td>
     <td>${cpIn(`data-cpl="obj" inputmode="decimal" aria-label="Preu cost objectiu"`, typeof l.obj === 'number' ? fmtN(l.obj) : l.obj)}<span class="l2" data-cobj></span></td>
     <td style="width:30px">${dis ? '' : `<button class="btn sm" data-act="cpTreuL" data-i="${i}" aria-label="Treu la línia">×</button>`}</td></tr>`;
@@ -131,7 +131,7 @@ function cpHtml() {
     <label>Observacions<textarea class="ed txt" data-cpv="obs" data-j="${j}" rows="2" ${dis}>${esc(p.obs || '')}</textarea></label>
     <div class="small">${(p.docs || []).map((f, k) => { const x = S.fitxers.find((y) => y.id === f); return x ? `<div style="display:flex;gap:6px;align-items:center"><span style="flex:1;overflow-wrap:anywhere">${esc(x.nom)}</span><button class="btn sm" data-act="veuDoc" data-id="${esc(f)}">Veure</button>${dis ? '' : `<button class="btn sm" data-act="cpTreuDoc" data-j="${j}" data-k="${k}" aria-label="Treu el document">×</button>`}</div>` : ''; }).join('') || 'Sense oferta adjunta.'}</div>
     ${p.llegit != null ? `<div class="small" data-cpll="${j}"></div>` : ''}<div class="small" data-cpmsg="${j}" aria-live="polite">${esc(CPMSG[p.id] || '')}</div>
-    ${dis ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap">${ASSETS ? `<label class="btn sm" for="cpf-${j}" style="display:inline-flex;flex-direction:row;color:inherit">Adjunta l'oferta</label><input type="file" id="cpf-${j}" data-cpfile="${j}" accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.doc,.docx" multiple hidden>` : ''}<span class="sp" style="flex:1"></span><button class="btn sm danger" data-act="cpTreuP" data-j="${j}">Treu</button></div>`}</div>`;
+    ${dis ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap">${ASSETS ? `<label class="btn sm" for="cpf-${j}" style="display:inline-flex;flex-direction:row;color:inherit">Adjunta l'oferta</label><input type="file" id="cpf-${j}" data-cpfile="${j}" accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.doc,.docx" multiple hidden>` : ''}${(p.docs || []).length ? `<button class="btn sm" data-act="cpRellegeix" data-j="${j}" title="Torna a llegir les partides del document i posa'n els preus">Llegeix les partides</button>` : ''}<span class="sp" style="flex:1"></span><button class="btn sm danger" data-act="cpTreuP" data-j="${j}">Treu</button></div>`}</div>`;
   const back = o.id ? `<a href="#obra-${esc(o.id)}" data-act="cpObra" data-id="${esc(o.id)}">${esc(o.codi || '')} · ${esc(o.nom || '')}</a> / Comparatius` : '<a href="#ofertes">Comparatius</a>';
   return `<div class="crumb">${back}</div>
   <div class="head"><div><div class="eyebrow">Comparatiu de compres · ${esc(d.num || '')}</div><h1>${esc(d.nom || 'Comparatiu')}</h1></div>${pill(d.estat)}<span class="sp"></span>${dis ? '' : '<button class="btn" data-act="cpTria">Tria partides</button>'}</div>
@@ -144,7 +144,7 @@ function cpHtml() {
   </div></div></section>
   <section class="panel" style="margin-bottom:14px"><h2>Ofertes rebudes<span class="sp"></span>${dis ? '' : `${ASSETS ? '<label class="btn sm" for="cpf-nous" style="color:inherit">Afegeix ofertes (documents)</label><input type="file" id="cpf-nous" data-cpfile="nous" accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.doc,.docx" multiple hidden>' : ''}<button class="btn sm" data-act="cpNouP">+ Proveïdor</button>`}</h2>
    <div class="pb">${P.length ? `<div class="small" style="margin-bottom:8px">Cada document que afegeixes crea un proveïdor i se'n llegeixen l'empresa, el NIF, el telèfon, el correu i el total. Els preus de cada partida s'entren a la taula (pots obrir l'oferta amb «Veure»).</div><div class="cpcards">${P.map(card).join('')}</div>` : '<div class="empty" style="padding:16px"><b>Encara no hi ha ofertes</b>Afegeix els documents de les ofertes: cada un crea un proveïdor.</div>'}</div></section>
-  <section class="panel" style="margin-bottom:14px"><h2>Comparatiu<span class="sp"></span><span class="small">Preus en €/ut. Pots escriure «inclòs» o «no inclòs».</span></h2>
+  <section class="panel" style="margin-bottom:14px"><h2>Comparatiu<span class="sp"></span><span class="small">Preus en €/ut. Pots escriure «inclòs» o «no inclòs».</span></h2>${(() => { const ids = new Set(d.linies.map((l) => l.id)), ms = P.flatMap((p) => Object.entries(p.marca || {}).filter(([k]) => ids.has(k)).map(([, m]) => m)), rv = ms.filter((m) => m.t !== 'nova').length, nw = ms.filter((m) => m.t === 'nova').length; return ms.length ? `<div class="cpavis">${rv ? `<b>${rv}</b> preus per revisar (en taronja)` : ''}${rv && nw ? ' i ' : ''}${nw ? `<b>${nw}</b> files noves de les ofertes (vora de color)` : ''}. Clica «?» per veure d'on surt cada preu; «D'acord» treu la marca, i també es treu quan canvies el preu.</div>` : ''; })()}
   ${d.linies.length || d.ajudes.length ? `<div class="tw" style="border:0"><table class="cpt"><thead><tr><th>Codi</th><th>Descripció</th><th class="num">Amid.</th><th>Ut</th>${provTh}<th class="pv num">${+o.baixa ? 'PEC + baixa' : 'PEC'}</th><th class="pv num">Cost objectiu</th><th></th></tr></thead><tbody>
    ${d.linies.map(fila).join('')}
    ${tot('sub', 'Subtotal (import del contracte)')}
@@ -192,7 +192,7 @@ document.addEventListener('input', (e) => {
   const d = CP.d, ds = t.dataset;
   if (ds.cp) d[ds.cp] = t.value;
   else if (ds.cpl) d.linies[+t.closest('tr').dataset.cl][ds.cpl] = t.value;
-  else if (ds.cpp != null) { const p = d.prov[+ds.cpp]; (p.pr = p.pr || {})[d.linies[+t.closest('tr').dataset.cl].id] = t.value; }
+  else if (ds.cpp != null) { const p = d.prov[+ds.cpp], lid = d.linies[+t.closest('tr').dataset.cl].id; (p.pr = p.pr || {})[lid] = t.value; if (p.marca && p.marca[lid]) { delete p.marca[lid]; const td = t.closest('td'); td.classList.remove('dubte', 'novaof'); const mk = td.querySelector('.marca'); if (mk) mk.remove(); } }
   else if (ds.cpa) d.ajudes[+t.closest('tr').dataset.ca][ds.cpa] = t.value;
   else if (ds.cpav != null) { const p = d.prov[+ds.cpav]; (p.ajv = p.ajv || {})[d.ajudes[+t.closest('tr').dataset.ca].id] = t.value; }
   else if (ds.cpv) d.prov[+ds.j][ds.cpv] = t.value;
@@ -281,16 +281,49 @@ async function cpAdjunta(on, files) {
     msg(`Pujant ${file.name}…`);
     let fid; try { fid = await pujaFitxer(file, d.obraId); } catch (x) { msg('No s\'ha pogut pujar el document.'); continue; }
     (p.docs = p.docs || []).push(fid); paint();
-    if (!LLEGIBLE.includes(fext(file.name))) { msg('Document desat. Aquest format no es llegeix: entra les dades a mà.'); continue; }
-    msg('Llegint el document…');
-    let r; try { r = await cpLlegeix(file); } catch (x) { msg('No s\'ha pogut llegir. Entra les dades a mà.'); continue; }
+    const full = CP_FULLS.includes(fext(file.name));
+    if (!LLEGIBLE.includes(fext(file.name)) && !full) { msg('Document desat. Aquest format no es llegeix: entra les dades a mà.'); continue; }
     const posats = [];
-    if (r.nom && (!p.nom || p.nomDoc)) { p.nom = r.nom; delete p.nomDoc; posats.push('empresa'); }
-    [['nif', 'NIF'], ['email', 'correu'], ['tel', 'telèfon']].forEach(([k, l]) => { if (r[k] && !p[k]) { p[k] = r[k]; posats.push(l); } });
-    if (r.base != null) { p.llegit = r.base; posats.push('total'); }
-    paint(); msg(posats.length ? `Llegit: ${posats.join(', ')}. Revisa-ho.` : 'No s\'hi han trobat dades. Entra-les a mà.');
+    if (!full) {
+      msg('Llegint el document…');
+      let r; try { r = await cpLlegeix(file); } catch (x) { r = {}; }
+      if (r.nom && (!p.nom || p.nomDoc)) { p.nom = r.nom; delete p.nomDoc; posats.push('empresa'); }
+      [['nif', 'NIF'], ['email', 'correu'], ['tel', 'telèfon']].forEach(([k, l]) => { if (r[k] && !p[k]) { p[k] = r[k]; posats.push(l); } });
+      if (r.base != null) { p.llegit = r.base; posats.push('total'); }
+      paint();
+    }
+    const R = await cpPartides(d, p, file, fid, msg);
+    paint(); msg([posats.length ? `Dades: ${posats.join(', ')}.` : '', R ? cpResum(R) : 'No s\'han pogut llegir les partides: entra els preus a mà.'].filter(Boolean).join(' '));
   }
   logA(`Ofertes adjuntades al comparatiu ${d.num}`);
+}
+
+/* Partides de l'oferta: es relacionen amb les línies; el dubtós queda marcat i el que no casa va a una fila nova */
+const CP_FULLS = ['xlsx', 'xls', 'xlsm', 'ods', 'csv'];
+const cpResum = (R) => (R.total ? `Partides de l'oferta: ${R.total}. ${R.rel} posades al seu lloc, ${R.rev} per revisar (en taronja) i ${R.noves} en files noves.` : 'No s\'hi ha trobat cap partida amb preu: entra els preus a mà.');
+async function cpPartides(d, p, file, fid, msg) {
+  msg('Llegint les partides de l\'oferta…');
+  let its; try { its = await OfertaLectura.llegeix(file, msg); } catch (x) { return null; }
+  if (!its.length && p.llegit != null) {
+    // Oferta sense detall: només hi ha l'import global
+    const ls = d.linies.filter((l) => !l.nova);
+    if (ls.length === 1 && !String((p.pr || {})[ls[0].id] ?? '').trim()) {
+      const l = ls[0], am = evalua(l.am) || 1; (p.pr = p.pr || {})[l.id] = Math.round(p.llegit / am * 10000) / 10000;
+      (p.marca = p.marca || {})[l.id] = { t: 'rev', msg: `L'oferta no detalla partides: l'import global (${fmtM(p.llegit)}) s'ha repartit per l'amidament. Revisa-ho.`, doc: fid };
+      return { total: 1, rel: 0, rev: 1, noves: 0 };
+    }
+    its = [{ codi: '', desc: `Import global de l'oferta de ${p.nom || 'aquest proveïdor'}`, ut: 'ut', q: 1, p: p.llegit, imp: p.llegit, dubtes: ['l\'oferta no detalla partides'] }];
+  }
+  return OfertaLectura.relaciona(d, p, its, fid);
+}
+async function cpRellegeix(j) {
+  const d = CP.d, p = d.prov[j], f = (p.docs || []).map((id) => S.fitxers.find((x) => x.id === id)).filter(Boolean).pop(), v = f && curVer(f);
+  const msg = (s) => { CPMSG[p.id] = s; const m = document.querySelector(`[data-cpmsg="${j}"]`); if (m) m.textContent = s; };
+  if (!v || !v.asset) { toast('Aquest proveïdor no té cap document adjunt.'); return; }
+  msg('Baixant el document…');
+  let b; try { b = await baixaDoc(v.asset); } catch (x) { msg('No s\'ha pogut baixar el document.'); return; }
+  const file = new File([b], v.nom || f.nom, { type: v.tipus || b.type || OKT[fext(f.nom)] || '' });
+  const R = await cpPartides(d, p, file, f.id, msg); CP.brut = true; paint(); msg(R ? cpResum(R) : 'No s\'han pogut llegir les partides.');
 }
 
 /* ---------- Desa, comanda, documents ---------- */
@@ -424,6 +457,9 @@ document.addEventListener('click', async (e) => {
   const d = CP.d;
   if (t === 'cpObra') { e.preventDefault(); V.obraTab = 'ofertes'; location.hash = 'obra-' + a.dataset.id; }
   else if (t === 'cpTria') cpTria();
+  else if (t === 'cpMarcaOk') { const p = d.prov[+a.dataset.j]; if (p && p.marca) delete p.marca[a.dataset.l]; CP.brut = true; paint(); }
+  else if (t === 'cpMarcaVeu') { const p = d.prov[+a.dataset.j], m = p && (p.marca || {})[a.dataset.l], f = m && S.fitxers.find((x) => x.id === m.doc); if (!m) return; drawer(m.t === 'nova' ? 'Fila nova de l\'oferta' : 'Preu per revisar', `<div><b>${esc(p.nom || 'Proveïdor')}</b></div><div style="white-space:pre-wrap">${esc(m.msg)}</div>${f ? `<div><button class="btn sm" data-act="veuDoc" data-id="${esc(f.id)}">Obre l'oferta</button></div>` : ''}`, `<span class="sp"></span><button class="btn" data-act="close">Tanca</button>${cpBloc() ? '' : `<button class="btn pri" data-act="cpMarcaOk" data-j="${a.dataset.j}" data-l="${esc(a.dataset.l)}">D'acord</button>`}`); }
+  else if (t === 'cpRellegeix') { a.disabled = true; await cpRellegeix(+a.dataset.j); }
   else if (t === 'cpNovaL') { d.linies.push({ id: newId('cl'), pid: '', codi: '', desc: '', am: 1, ut: 'u', pem: '', obj: '' }); CP.brut = true; paint(); }
   else if (t === 'cpTreuL') { d.linies.splice(+a.dataset.i, 1); CP.brut = true; paint(); }
   else if (t === 'cpNouA') { d.ajudes.push({ id: newId('ca'), desc: '', am: 1, ut: 'u' }); CP.brut = true; paint(); }
