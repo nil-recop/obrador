@@ -179,7 +179,7 @@ function cpPinta() {
   const com = d.comandaId && S.comandes.find((x) => x.id === d.comandaId);
   $('#cp-res').innerHTML = `<div class="econ-g"><table><tbody>${f(+((obra(d.obraId) || {}).baixa) ? 'PEC + baixa' : 'PEC', fmtM(c.pem), 'Preu de venda de les partides')}${f('Cost objectiu', fmtM(c.obj), 'Cost previst de les partides')}${f('Coeficient PEC / planificat', nn(c.coef))}</tbody></table>
    <table><tbody>${c.adj ? f('Adjudicatari', esc(c.adj.nom || '')) + f('Import adjudicat', fmtM(c.impAdj), 'Subtotal del proveïdor: és l\'import de la comanda') + f('Total adjudicat amb ajudes', fmtM(c.totAdj)) + f('K adjudicat', nn(c.kAdj), 'PEC ÷ total adjudicat') + f('K planificat', nn(c.kPlan), 'Cost objectiu ÷ total adjudicat') : f('Adjudicatari', '<span class="muted">Encara no</span>', 'Marca «Adjudica» a la columna del proveïdor')}</tbody></table></div>
-   ${c.adj && CANWRITE ? `<div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">${com ? `<span class="small">Comanda ${esc(com.num)} · ${esc(com.estat || '')} · ${fmtM(com.import)}</span><button class="btn sm" data-act="edit" data-mk="comandes" data-id="${esc(com.id)}">Obre la comanda</button>` : '<button class="btn sm pri" data-act="cpComanda">Crea la comanda</button><span class="small">Es crea en esborrany a Compres, amb l\'import adjudicat.</span>'}</div>` : ''}
+   ${c.adj && CANWRITE ? `<div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">${com ? `<span class="small">Compra ${esc(com.num)} · ${esc(com.estat || '')} · ${fmtM(com.import)}</span><button class="btn sm" data-act="edit" data-mk="comandes" data-id="${esc(com.id)}">Obre la compra</button>` : '<button class="btn sm pri" data-act="cpComanda">Crea la compra</button><span class="small">Es crea ja aprovada a Compres, amb l\'import adjudicat i el mateix número.</span>'}</div>` : ''}
    ${c.mal ? `<div class="small" style="color:var(--bad);margin-top:6px">Hi ha ${c.mal} valors que no es poden calcular (en vermell).</div>` : ''}`;
   $('#cp-st').textContent = CP.brut ? 'Canvis sense desar' : 'Tot desat';
   const b = document.querySelector('[data-act=cpDesa]'); if (b) b.disabled = !CP.brut;
@@ -346,11 +346,11 @@ async function cpComanda() {
   const d = CP.d, c = cpCalc(d), p = c.adj; if (!p) return;
   const id = newId('co'), num = nextCode('comandes');
   const det = d.linies.map((l) => { const y = c.l[l.id].imp[p.id]; return `${l.codi ? l.codi + ' ' : ''}${String(l.desc || '').slice(0, 60)}: ${y.v.t || (y.i == null ? '—' : fmtM(y.i))}`; }).join('\n');
-  try { await save('comandes', id, { num, obraId: d.obraId, proveidor: p.nom || '', nif: p.nif || '', tipus: d.tipus || 'Subcontracta', concepte: d.nom, import: c.impAdj, estat: 'Esborrany', data: today(), comparatiuId: CP.id, notes: `Comparatiu ${d.num}.${p.pagTipus ? ` Pagament: ${p.pagTipus} ${p.pagDies || ''}.` : ''}${p.ret ? ` Retenció ${p.ret}%.` : ''}\n${det}` }); } catch (e) { return; }
+  try { await save('comandes', id, { num, obraId: d.obraId, proveidor: p.nom || '', nif: p.nif || '', tipus: d.tipus || 'Subcontracta', concepte: d.nom, import: c.impAdj, estat: 'Aprovada', data: today(), comparatiuId: CP.id, notes: `Comparatiu ${d.num}.${p.pagTipus ? ` Pagament: ${p.pagTipus} ${p.pagDies || ''}.` : ''}${p.ret ? ` Retenció ${p.ret}%.` : ''}\n${det}` }); } catch (e) { return; }
   const { id: _, ...s } = S.ofertes.find((x) => x.id === CP.id);
   try { await save('ofertes', CP.id, { ...s, comandaId: id, estat: 'Adjudicat' }); } catch (e) { return; }
   CP.d.comandaId = id; CP.d.estat = 'Adjudicat';
-  logA(`Comanda ${num} creada des del comparatiu ${d.num} (${p.nom})`); toast(`Comanda ${num} creada en esborrany a Compres.`); paint();
+  const nc = (S.comandes.find((x) => x.id === id) || {}).num || num; logA(`Compra ${nc} creada i aprovada des del comparatiu ${d.num} (${p.nom})`); toast(`Compra ${nc} creada i aprovada a Compres.`); paint();
 }
 function cpDades() {
   const d = CP.d, c = cpCalc(d), o = obra(d.obraId) || {}, P = d.prov;
