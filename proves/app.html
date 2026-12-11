@@ -39,6 +39,18 @@ posa('factures', 'r5', { num: 'R5', sentit: 'Rebuda', obraId: 'o2', base: 7777, 
 posa('factures', 'r6', { num: 'R6', sentit: 'Rebuda', obraId: 'o2', comandaId: 'c6', base: 900, estat: 'Pendent' });
 posa('factures', 'r7', { num: 'R7', sentit: 'Rebuda', obraId: 'o2', comandaId: 'c2', tipusCost: 'Indirecte', base: 100, estat: 'Pendent' });
 posa('oportunitats', 'op1', { nom: 'Licitació de prova', client: 'Ajuntament Prova', estat: 'En estudi', presentacio: '2026-12-15' });
+// Millores de licitacions i dia a dia (dates relatives a avui)
+const dia = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+Object.assign(files.get('oportunitats/op1').dades, { organ: 'Ajuntament Prova', expedient: 'EXP-2026-14', pbl: 500000, presentacio: dia(4), consultes: dia(1), pesPreu: 60, criteris: [{ nom: 'Oferta econòmica', tipus: 'Fórmula', punts: 60 }, { nom: 'Memòria constructiva', tipus: 'Judici de valor', punts: 25 }, { nom: 'Programa de treballs', tipus: 'Judici de valor', punts: 15 }] });
+[['op2', 'Adjudicada', 11.5, ''], ['op3', 'Perduda', 14.2, 'Construccions Rival SL'], ['op4', 'Perduda', 16.8, 'Construccions Rival SL'], ['op5', 'Perduda', 12.9, 'Obres Altres SA']].forEach(([id, estat, b, adj]) => posa('oportunitats', id, { nom: 'Licitació antiga ' + id, organ: 'Ajuntament Prova', estat, baixaAdj: b, adjudicatari: adj, baixaNostra: estat === 'Adjudicada' ? b : b - 3, pbl: 300000 }));
+posa('estudis', 'es1', { nom: 'Estudi de prova', oportunitatId: 'op1', estat: 'En curs', estructura: 10, ci: 20000, moCodi: 'MOMIG', preus: [{ codi: 'MOMIG', desc: 'Mà d\'obra', preu: 25 }], partides: [{ codi: '1', desc: 'Partida', ut: 'm²', am: 1000, pv: 450, h: 4000, mat: 200 }] });
+posa('tercers', 't1', { nom: 'Paletes Prova SL', nif: 'B00000000', rc: dia(12), ss: dia(-3), hisenda: dia(200), prlDoc: dia(100), rea: 'Sí' });
+posa('diari', 'd1', { data: dia(-1), obraId: 'o2', temps: 'Pluja', jornada: 'Parcial per meteorologia', personal: 4, hores: 20, feina: 'Repicat de façana nord', incidencies: 'Bastida mullada: s\'atura a les 12 h' });
+files.get('obres/o2').dades.cap = 'Joan Prova';
+posa('emeses', 'e1', { num: 'FE-1', obraId: 'o2', data: dia(-40), venciment: dia(-10), estat: 'Emesa', iva: '21%', linies: [{ q: 1, p: 10000 }] });
+posa('emeses', 'e2', { num: 'FE-2', obraId: 'o2', data: dia(-5), venciment: dia(25), estat: 'Emesa', iva: '21%', linies: [{ q: 1, p: 20000 }] });
+posa('factures', 'r8', { num: 'R8', sentit: 'Rebuda', obraId: 'o2', base: 5000, iva: '21%', data: dia(-20), tercer: 'Paletes Prova SL' });
+posa('parts', 'q9', { data: dia(-10), obraId: 'o2', treballador: 'A', hores: 8, preuHora: 25 });
 window.FILES = files; window.CRIDES = []; window.PUJATS = {}; window.ROL = 'edicio';
 const js = (d, s = 200) => new Response(JSON.stringify(d), { status: s });
 const tk = () => 'x.' + btoa(JSON.stringify({ sub: uid })) + '.y';
