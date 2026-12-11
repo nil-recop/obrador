@@ -501,7 +501,7 @@ function listHtml(mk,fixedObra){
   if(st.estat)rows=rows.filter(r=>r.estat===st.estat);
   if(st.q){const q=st.q.toLowerCase();rows=rows.filter(r=>m.camps.some(f=>String(f.tp==='obra'?obraTxt(r[f.k]):r[f.k]||'').toLowerCase().includes(q)))}
   const sk=m.camps.find(f=>f.tp==='date')?.k;
-  rows.sort((a,b)=>sk&&['parts','factures','comandes','qualitat'].includes(mk)?String(b[sk]||'').localeCompare(String(a[sk]||'')):String(a[m.sort||m.camps[0].k]||'').localeCompare(String(b[m.sort||m.camps[0].k]||''),'ca',{numeric:true}));
+  rows.sort((a,b)=>sk&&['parts','factures','comandes','qualitat','diari'].includes(mk)?String(b[sk]||'').localeCompare(String(a[sk]||'')):String(a[m.sort||m.camps[0].k]||'').localeCompare(String(b[m.sort||m.camps[0].k]||''),'ca',{numeric:true}));
   const kan=m.kanban&&st.mode==='kanban';
   const def=fixedObra?{obraId:fixedObra}:null;
   let tools=`<div class="tools"><input type="search" id="q-${mk}${sid}" placeholder="Cerca a ${m.t.toLowerCase()}…" value="${esc(st.q)}" data-bind="q" data-mk="${mk}" aria-label="Cerca">
@@ -534,7 +534,7 @@ const obraOpts=(sel,none)=>(none?`<option value="">${esc(none)}</option>`:'')+S.
 /* ---------- Obra detail ---------- */
 function obraHtml(id){
   const o=obra(id);if(!o)return `<div class="empty"><b>No s'ha trobat aquesta obra</b>Potser s'ha eliminat. <div><a class="btn" href="#obres">Torna a Obres</a></div></div>`;
-  const f=fin(id),ec=econ(id);const tabs=[['resum','Resum'],['control','Control'],['partides','Partides'],['modificats','Contradictòries'],['produccio','Producció'],['planificacio','Planificació'],['certificacions','Certificacions'],['emeses','Facturació'],['ofertes','Comparatius'],['comandes','Compres'],['factures','Factures'],['proformes','Proformes'],['parts','Parts'],['indirectes','Indirectes'],['qualitat','Qualitat i PRL'],['docs','Documents']];
+  const f=fin(id),ec=econ(id);const tabs=[['resum','Resum'],['control','Control'],['partides','Partides'],['modificats','Contradictòries'],['produccio','Producció'],['planificacio','Planificació'],['certificacions','Certificacions'],['emeses','Facturació'],['ofertes','Comparatius'],['comandes','Compres'],['factures','Factures'],['proformes','Proformes'],['parts','Parts'],['diari','Diari'],['indirectes','Indirectes'],['qualitat','Qualitat i PRL'],['docs','Documents']];
   const tb=V.obraTab;
   let body='';
   if(tb==='resum'){
@@ -781,6 +781,6 @@ async function boot(){
   db.doc('registre/recent').onSnapshot(s=>{S.registre=(s.exists&&s.data().entrades)||[];schedule()},()=>{});
   const r=route();if(r.doc)V.pendingDoc=r.doc;
 }
-window.addEventListener('DOMContentLoaded',()=>window.ObradorAcces(boot));</script><script src="obrador-lectura.js?v=3"></script><script src="obrador-gestio.js?v=12"></script><script src="obrador-personal.js?v=4"></script><script src="obrador-economia.js?v=5"></script><script src="obrador-costos.js?v=10"></script><script src="obrador-partides.js?v=6"></script><script src="obrador-docs.js?v=4"></script><script src="obrador-indirectes.js?v=3"></script><script src="obrador-obra.js?v=3"></script><script src="obrador-certificacions.js?v=1"></script><script src="obrador-partsmes.js?v=1"></script><script src="obrador-proformes.js?v=1"></script><script src="obrador-imputacio.js?v=4"></script><script src="obrador-estudis.js?v=3"></script><script src="obrador-ofertes.js?v=1"></script><script src="obrador-comparatius.js?v=5"></script><script src="obrador-departaments.js?v=3"></script><script src="obrador-facturacio.js?v=1"></script><script src="obrador-planificacio.js?v=1"></script><script src="obrador-rrhh.js?v=1"></script><script src="obrador-horari.js?v=2"></script><script src="obrador-menu.js?v=2"></script><script src="obrador-codis.js?v=1"></script><script src="obrador-mobil.js?v=1"></script>
+window.addEventListener('DOMContentLoaded',()=>window.ObradorAcces(boot));</script><script src="obrador-lectura.js?v=3"></script><script src="obrador-gestio.js?v=12"></script><script src="obrador-personal.js?v=4"></script><script src="obrador-economia.js?v=5"></script><script src="obrador-costos.js?v=10"></script><script src="obrador-partides.js?v=6"></script><script src="obrador-docs.js?v=4"></script><script src="obrador-indirectes.js?v=3"></script><script src="obrador-obra.js?v=3"></script><script src="obrador-certificacions.js?v=1"></script><script src="obrador-partsmes.js?v=1"></script><script src="obrador-proformes.js?v=1"></script><script src="obrador-imputacio.js?v=4"></script><script src="obrador-estudis.js?v=4"></script><script src="obrador-ofertes.js?v=1"></script><script src="obrador-comparatius.js?v=5"></script><script src="obrador-departaments.js?v=3"></script><script src="obrador-facturacio.js?v=1"></script><script src="obrador-planificacio.js?v=1"></script><script src="obrador-rrhh.js?v=1"></script><script src="obrador-horari.js?v=2"></script><script src="obrador-menu.js?v=2"></script><script src="obrador-codis.js?v=1"></script><script src="obrador-licitacions.js?v=1"></script><script src="obrador-diari.js?v=1"></script><script src="obrador-mobil.js?v=1"></script>
 </body>
 </html>
