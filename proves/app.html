@@ -76,6 +76,16 @@ posa('partides', 'f3', { obraId: 'o3', codi: '02.03', capitol: '02 Façana princ
 posa('parts', 'rc-w5', { data: '2026-11-15', obraId: 'o3', treballador: 'Manobre', hores: 8, preuHora: 20, origen: 'RECOPAPP', recopId: 'w5', recopCentres: [{ id: 'cc-rep', nom: 'Repicat' }, { id: 'cc-est', nom: 'Estucat' }] });
 window.FILES = files; window.CRIDES = []; window.PUJATS = {}; window.ROL = new URLSearchParams(location.search).get('rol') || 'gerent'; window.SUPER = true; window.ACCEPTAT = new URLSearchParams(location.search).has('nou') ? null : '2026-01-01';
 window.EMPRESES = [{ id: 'e1', nom: 'Empresa de Prova SL' }].concat(new URLSearchParams(location.search).has('dues') ? [{ id: 'e2', nom: 'Segona SL' }] : []);
+// IA: comparatiu amb dues ofertes en PDF i respostes simulades del servidor «obrador-ia» (window.IA_RESP[tasca])
+posa('fitxers', 'fo1', { nom: 'Oferta Façanes Nord.pdf', owner: 'o2', carpeta: '09 Compres i factures', versions: [{ asset: 'as-o1', nom: 'Oferta Façanes Nord.pdf', tipus: 'application/pdf', mida: 10, data: dia(-2) }] });
+posa('fitxers', 'fo2', { nom: 'Oferta Estucats Sud.pdf', owner: 'o2', carpeta: '09 Compres i factures', versions: [{ asset: 'as-o2', nom: 'Oferta Estucats Sud.pdf', tipus: 'application/pdf', mida: 10, data: dia(-2) }] });
+posa('fitxers', 'fp1', { nom: 'PPT plec de condicions.pdf', owner: 'o2', carpeta: '01 Projecte i plànols', versions: [{ asset: 'as-p1', nom: 'PPT plec de condicions.pdf', tipus: 'application/pdf', mida: 10, data: dia(-9) }] });
+posa('ofertes', 'cmp1', { num: 'CM.1', nom: 'Repicat i estucat', obraId: 'o2', estat: 'En curs', ajudes: [], adj: '', linies: [
+  { id: 'l1', pid: 'pb', codi: '2', desc: 'Repicat de revestiment', am: 1000, ut: 'm²', pem: 18, obj: 12 },
+  { id: 'l2', pid: '', codi: '3', desc: 'Estucat a la calç', am: 1000, ut: 'm²', pem: 40, obj: 28 },
+  { id: 'l3', pid: '', codi: '4', desc: 'Bastida tubular', am: 1, ut: 'PA', pem: 9000, obj: 6000 }],
+  prov: [{ id: 'pv1', nom: 'Façanes Nord', docs: ['fo1'], pr: {}, ajv: {} }, { id: 'pv2', nom: 'Estucats Sud', docs: ['fo2'], pr: { l1: 11, l2: 27, l3: 5500 }, ajv: {} }] });
+window.IA_CRIDES = []; window.IA_RESP = {};
 const js = (d, s = 200) => new Response(JSON.stringify(d), { status: s });
 const tk = () => 'x.' + btoa(JSON.stringify({ sub: uid })) + '.y';
 window.fetch = async (u, o = {}) => {
@@ -91,9 +101,11 @@ window.fetch = async (u, o = {}) => {
   if (p === '/rest/v1/rpc/obrador_esborrats') return js([{ n: 7, coleccio: 'obres', id: 'ox', dades: { codi: '10009', nom: 'Obra esborrada' }, qui: uid, quan: '2026-12-10T10:00:00Z' }]);
   if (p === '/rest/v1/rpc/obrador_plataforma') return js(window.EMPRESES.map((e) => ({ id: e.id, nom: e.nom, nif: 'B0', pla: 'prova', estat: 'activa', baixa_sol: null, creat: '2026-01-01', membres: 2, docs: 10, darrer: '2026-12-11' })));
   if (p.startsWith('/rest/v1/rpc/')) return new Response(null, { status: 204 });
+  if (p === '/functions/v1/obrador-ia') { window.IA_CRIDES.push(b); const r = window.IA_RESP[b.tasca]; await new Promise((ok) => setTimeout(ok, 300)); return new Response('   ' + JSON.stringify(r ? { ok: true, resultat: typeof r === 'function' ? r(b) : r } : { ok: false, error: 'Sense resposta de prova.' })); }
   if (p.startsWith('/functions/v1/')) { window.CRIDES.push(JSON.stringify(b)); return js({ user_id: 'u2', token: 'abc123', tipus: 'invite', empresa: 'e9' }); }
   if (p.endsWith('obrador_empremta')) return js([...files.values()].map((x) => x.id + x.versio).join());
   if (p.startsWith('/storage/v1/object/sign')) return js(b.paths.map((x) => ({ path: x, signedURL: '/object/sign/obrador/' + x + '?token=t' })));
+  if (p.startsWith('/storage/v1/object/authenticated/') && p.includes('/as-')) return new Response(new Blob(['%PDF-1.4 prova'], { type: 'application/pdf' }));
   if (p.startsWith('/storage/v1/object/authenticated/')) return new Response(window.PUJATS[p.split('/').pop()] || 'no', { status: window.PUJATS[p.split('/').pop()] ? 200 : 404 });
   if (p.startsWith('/storage/') && m === 'POST') window.PUJATS[p.split('/').pop()] = o.body;
   if (p.startsWith('/storage/')) return js({});

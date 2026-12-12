@@ -51,3 +51,14 @@ Els treballadors i encarregats no tenen compte: cadascú té una fitxa a *Person
 - *Partides → Importa Excel o BC3* llegeix arxius FIEBDC-3 (Presto, Arquímedes, TCQ…): capítols, amidaments, preus, text llarg i, de la descomposició, hores i cost de mà d'obra per unitat (`horesUnit`, `moUnit`, `matUnit`, `maqUnit`).
 - `sql/04_centres_cost.sql` copia de RèCOP els centres de cost de cada obra i els del treballador cada dia (`recopCentres`). A la pestanya *Mà d'obra* de l'obra s'enllaça cada centre amb una partida, un capítol o un industrial (`centresImp` de l'obra), i les hores fitxades passen a ser cost real de la partida. Una imputació feta a mà al part mana.
 - Per a altres mòduls: `impEfectives('parts', part)` dona les línies d'imputació (manuals o automàtiques) amb `hores`; `horesA(partidaId)` dona les hores imputades a una partida.
+## IA (Claude)
+
+La IA corre al servidor: funció `supabase/functions/obrador-ia` (Supabase Edge Functions). La clau de Claude **no** és mai a la web: es desa com a secret `ANTHROPIC_API_KEY` a Supabase → Edge Functions → Secrets. Només hi poden cridar els membres amb rol `gerent`, `cap_obra` o `encarregat` (o els antics `edicio`/`admin`); amb multiempresa, la web envia l'empresa activa a la capçalera `x-obrador-empresa`.
+
+- **Comparatius**: en adjuntar una oferta en PDF o foto, Claude posa els preus a cada línia, marca el que no inclou o inclou en part i omple l'empresa i les condicions. La taula «Abast homogeneïtzat» valora el que falta amb la mitjana de les altres ofertes (o el cost objectiu). Per desactivar la lectura automàtica: `localStorage['obrador-ia-auto'] = '0'` (queda el botó «Llegeix amb IA»).
+- **Obra → Partides → Revisió d'amidaments amb IA**: compara partides i amidaments amb el plec (col·lecció `revisions`).
+- **Parts de treball / Diari → Part amb IA**: text dictat, fotos o full de parts → parts i diari.
+- **Tauler → Resum setmanal de desviacions** (col·lecció `resums`).
+- Altres mòduls poden fer servir `ObradorIA.crida(tasca, dades)` i `ObradorIA.fitxerB64(blob)`; les tasques són al mapa `TASQUES` de la funció.
+
+Instal·lació: desplegueu la funció (`supabase functions deploy obrador-ia --no-verify-jwt`; la funció comprova ella mateixa la sessió i el rol) i poseu el secret `ANTHROPIC_API_KEY`.
