@@ -1,0 +1,54 @@
+<!doctype html><html lang="ca"><meta charset="utf-8"><title>Proves de lectura de plecs</title><pre id="o">Executant…</pre>
+<script src="../public/obrador-lectura.js"></script>
+<script>
+// Textos inventats que imiten un PCAP i un PPT. Cap dada real.
+const R = []; const ok = (n, c, x) => R.push((c ? 'OK    ' : 'ERROR ') + n + (c ? '' : ' → ' + JSON.stringify(x)));
+let src = '';
+</script>
+<script>
+// Carrega el mòdul sense la part de formulari (que necessita la web)
+(async () => {
+  const codi = await (await fetch('../public/obrador-plecs.js')).text();
+  (0, eval)(codi.split('/* ---------- Camps de l\'obra ---------- */')[0] + ';window.ObradorPlecs=ObradorPlecs;');
+  const P = window.ObradorPlecs;
+  const T = (pags) => { const O = pags.map((p) => p + '\n\n').join(''); const pg = []; let k = 0; pags.forEach((p) => { pg.push(k); k += p.length + 2; }); return { O, N: P.netPos(O), pags: pg }; };
+  const pcap = T([
+    'ÍNDEX\nClàusula 5. Termini d\'execució ........ 7\nClàusula 9. Revisió de preus ........ 9',
+    'QUADRE DE CARACTERÍSTIQUES\nA. Objecte del contracte: Obres de rehabilitació de la façana de l\'Escola Pública Prova\nNúm. d\'expedient: 2026/OB-0145\nÒrgan de contractació: Ajuntament de Vilaprova\nCodi CPV: 45453000-7\nB. Pressupost base de licitació: 1.210.000,00 € (IVA inclòs)\nImport sense IVA: 1.000.000,00 €. IVA (21%): 210.000,00 €',
+    'C. Termini d\'execució: dotze (12) mesos des de l\'acta de comprovació del replanteig.\nD. Classificació empresarial: Grup C, Subgrup 4, Categoria 3 i Grup K, subgrup 7, categoria 2.\nE. Garantia definitiva: 5% de l\'import d\'adjudicació, IVA exclòs.\nF. Termini de garantia: un any a comptar de la recepció.',
+    'Clàusula 9. Revisió de preus\nEn aquest contracte no procedeix la revisió de preus.\nClàusula 10. Pagament del preu\nL\'Administració abonarà el preu dins dels trenta dies següents a la data d\'aprovació de les certificacions, mitjançant transferència bancària.',
+    'Clàusula 14. Penalitats\nEn cas de demora s\'imposaran penalitats diàries en la proporció de 0,60 euros per cada 1.000 euros del preu del contracte, IVA exclòs.'
+  ]);
+  const r = P.extreu(pcap);
+  ok('pressupost sense IVA', r.licitacio && r.licitacio.v === 1000000, r.licitacio);
+  ok('IVA 21%', r.certIva && r.certIva.v === '21%', r.certIva);
+  ok('termini 12 mesos (no l\'índex)', r.terminiMesos && r.terminiMesos.v === 12 && r.terminiMesos.pg === 3, r.terminiMesos);
+  ok('garantia 1 any', r.garMesos && r.garMesos.v === 12, r.garMesos);
+  ok('garantia definitiva 5%', r.garDef && r.garDef.v === 5, r.garDef);
+  ok('revisió de preus', r.revisioPreus && r.revisioPreus.v === 'No procedeix', r.revisioPreus);
+  ok('cobrament 30 dies i transferència', r.cobDies && r.cobDies.v === 30 && r.cobForma && r.cobForma.v === 'Transferència', [r.cobDies, r.cobForma]);
+  ok('penalitzacions', r.penalitzacions && /0,60 euros per cada 1\.000/.test(r.penalitzacions.v), r.penalitzacions);
+  ok('classificació', r.classificacio && r.classificacio.v === 'Grup C, subgrup 4, categoria 3 · Grup K, subgrup 7, categoria 2', r.classificacio);
+  ok('òrgan', r.organ && r.organ.v === 'Ajuntament de Vilaprova', r.organ);
+  ok('expedient', r.expedient && r.expedient.v === '2026/OB-0145', r.expedient);
+  ok('cpv', r.cpv && r.cpv.v === '45453000-7', r.cpv);
+  ok('nom', r.nom && r.nom.v === 'Obres de rehabilitació de la façana de l\'Escola Pública Prova', r.nom);
+  const es = P.extreu(T(['Presupuesto base de licitación: 413.223,14 euros, más 86.776,86 euros de IVA, total 500.000,00 euros.\nPlazo de ejecución: 8 meses.\nPlazo de garantía: dos (2) años.\nSe retendrá un 5% de cada certificación en concepto de garantía.\nNo habrá revisión de precios.']));
+  ok('castellà: pressupost per parell', es.licitacio && es.licitacio.v === 413223.14 && es.certIva && es.certIva.v === '21%', [es.licitacio, es.certIva]);
+  ok('castellà: terminis i retenció', es.terminiMesos.v === 8 && es.garMesos.v === 24 && es.retGarantia && es.retGarantia.v === 5, [es.terminiMesos, es.garMesos, es.retGarantia]);
+  const ppt = P.extreu(T(['1. Emplaçament de les obres: Carrer de la Prova, 12, de Vilaprova\nLa superfície construïda total és de 2.345,50 m2.']));
+  ok('PPT ubicació i superfície', ppt.ubicacio && ppt.ubicacio.v === 'Carrer de la Prova, 12, de Vilaprova' && ppt.superficie && ppt.superficie.v === 2345.5, ppt);
+  const u = P.uneix(r, ppt); ok('uneix', u.ubicacio.font === 'PPT' && u.licitacio.font === 'PCAP', u);
+  // Un PDF de veritat (una pàgina)
+  const pdf = (ls) => { const e = (s) => [...s].map((c) => { const k = c === '€' ? 128 : c.charCodeAt(0); return k > 126 || '()\\'.includes(c) ? '\\' + k.toString(8).padStart(3, '0') : c; }).join('');
+    const st = ls.map(([x, y, s]) => `BT /F1 10 Tf ${x} ${842 - y} Td (${e(s)}) Tj ET`).join('\n');
+    const ob = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>', `<</Length ${st.length}>>\nstream\n${st}\nendstream`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>'];
+    let s = '%PDF-1.4\n'; const of = []; ob.forEach((o, i) => { of.push(s.length); s += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+    const x = s.length; s += `xref\n0 6\n0000000000 65535 f \n${of.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`; return new Blob([s], { type: 'application/pdf' }); };
+  try {
+    const t = await P.text(pdf([[40, 50, 'Pressupost base de licitació: 250.000,00 euros, IVA exclòs.'], [40, 70, "Termini d'execució: 6 mesos."], [40, 90, 'Termini de garantia: 12 mesos.']]));
+    const q = P.extreu(t); ok('PDF', q.licitacio && q.licitacio.v === 250000 && q.terminiMesos.v === 6 && q.garMesos.v === 12, q);
+  } catch (e) { ok('PDF', false, String(e)); }
+  document.getElementById('o').textContent = R.join('\n'); document.title = R.some((x) => x.startsWith('ERROR')) ? 'ERROR' : 'OK';
+})().catch((e) => { document.getElementById('o').textContent = 'EXCEPCIÓ ' + e.stack; document.title = 'ERROR'; });
+</script>
