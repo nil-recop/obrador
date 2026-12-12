@@ -10,7 +10,13 @@ Plataforma de gestió d'obra i documents. Web autònoma: no depèn de Claude.
 
 ## Com funciona
 
-Cada persona entra amb correu i contrasenya. Només hi accedeix qui figura a `obrador_membres` (rols `lectura`, `edicio` i `admin`).
+Cada persona entra amb correu i contrasenya. L'Obrador serveix diverses empreses: cada fila de `obrador_docs` porta `empresa_id` i la base de dades (RLS) només deixa veure i canviar les de les empreses on la persona és membre (`obrador_membres`, una fila per persona i empresa).
+
+Rols: `gerent` (tot, usuaris, exportació, còpies, baixa), `cap_obra` (tot excepte usuaris), `encarregat` (obres, diari, parts, planificació, personal, maquinària i documents; no veu l'economia) i `lectura`. Qui és a `obrador_privat.superadmins` veu el panell *Plataforma* (crear empreses, suspendre-les, esborrar les donades de baixa), però no les dades de les altres empreses.
+
+La funció de servidor `supabase/functions/obrador-admin` fa el que demana la clau secreta: convidar persones (torna un enllaç d'accés que la web mostra al gerent; no depèn del correu de Supabase), crear empreses, esborrar-ne una definitivament i esborrar el compte propi (RGPD).
+
+Còpies: cada nit (02.30 UTC) es desa una còpia de cada empresa a `obrador_privat.copies` (30 dies) i cada canvi o esborrat queda a `obrador_privat.historial` (90 dies), recuperable des de *Paperera*. El gerent pot exportar-ho tot en JSON, Excel i ZIP. Textos legals a `public/legal/`; les dades del prestador són a `public/legal/prestador.js`.
 La recollida s'executa dins de Supabase cada dia a les 00:00 (hora de Madrid). Només llegeix RECOPAPP; no en copia baixes ni PIN. Una edició feta a l'Obrador es conserva fins que el mateix part canvia a RECOPAPP. Un part esborrat a l'Obrador no es torna a crear.
 Els treballadors i encarregats no tenen compte: cadascú té una fitxa a *Personal i parts*, enllaçada amb els seus parts.
 
@@ -28,6 +34,13 @@ Els treballadors i encarregats no tenen compte: cadascú té una fitxa a *Person
 ## Façanes
 
 *Estudis → Façanes*: rendiments reals per tipus de feina i per oficial (m²/h, a partir de les hores dels parts imputades a cada partida i de la producció mensual), biblioteca de preus unitaris de totes les obres (venda, cost previst, cost real i subcontracta adjudicada) i plantilles de partides (repicat, fons, estucat…) per crear les partides d'una obra des de la pestanya *Partides*.
+### Pas a multiempresa (una sola vegada)
+
+1. Executeu `sql/05_multiempresa.sql`. No esborra res: les dades actuals passen a la primera empresa (la de RECOPAPP), `admin` passa a `gerent` i `edicio` a `cap_obra`, i els administradors actuals passen a administrar la plataforma.
+2. Desplegueu `supabase/functions/obrador-admin` amb `verify_jwt = false` (la funció comprova la sessió ella mateixa).
+3. Publiqueu la web nova al mateix temps (la versió antiga no envia l'empresa).
+4. Domini propi: a Netlify, *Domain management* → afegiu el domini (p. ex. `app.elvostredomini.cat`) i creeu el registre CNAME que indica. A Supabase → *Authentication* → *URL Configuration*, poseu-lo com a *Site URL* i a *Redirect URLs*.
+5. Per enviar correus de recuperació de contrasenya a persones de fora, configureu un SMTP propi a Supabase (*Authentication* → *SMTP*); el correu de Supabase per defecte només arriba als membres del projecte.
 
 ## Proves
 

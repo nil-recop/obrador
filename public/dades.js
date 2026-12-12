@@ -1,8 +1,9 @@
 /* Capa de dades de l'Obrador: accés, base de dades i fitxers sobre Supabase, sense cap llibreria externa. */
 (() => {
   const CFG = window.OBRADOR_CONFIG || {}, URL_ = String(CFG.url || '').replace(/\/$/, ''), KEY = CFG.clauPublica || '';
-  const MEM = 'obrador-sessio', BUCKET = 'obrador', INTERVAL = 15000;
-  let ses = null, renovant = null, perfil = null, membres = {}, files = new Map(), empremta = '', carregat = false, darrer = 0, carregant = null;
+  const MEM = 'obrador-sessio', MEM_EMP = 'obrador-empresa', BUCKET = 'obrador', INTERVAL = 15000;
+  // EMP: empresa amb què es treballa. Totes les lectures i escriptures hi queden lligades (i la base de dades ho torna a comprovar).
+  let ses = null, renovant = null, perfil = null, membres = {}, EMP = null, meves = [], esSuper = false, files = new Map(), empremta = '', carregat = false, darrer = 0, carregant = null;
   const oients = [], signats = {};
   const err = (code, message) => Object.assign(new Error(message || code), { code });
   const guarda = (s) => { ses = s; try { s ? localStorage.setItem(MEM, JSON.stringify(s)) : localStorage.removeItem(MEM); } catch (e) {} };
@@ -40,13 +41,14 @@
   /* ---------- Documents ---------- */
   const TAULA = '/rest/v1/obrador_docs', clau = (c, i) => c + '/' + i;
   const J = { 'Content-Type': 'application/json' };
-  const filtre = (c, i) => `?coleccio=eq.${encodeURIComponent(c)}&id=eq.${encodeURIComponent(i)}`;
+  const filtre = (c, i) => `?empresa_id=eq.${EMP}&coleccio=eq.${encodeURIComponent(c)}&id=eq.${encodeURIComponent(i)}`;
+  const rpc = async (nom, args) => { const r = await api('/rest/v1/rpc/' + nom, { method: 'POST', headers: J, body: JSON.stringify(args || {}) }); const t = await r.text(); return t ? JSON.parse(t) : null; };
   async function carrega() {
     if (carregant) return carregant;
     carregant = (async () => {
       const n = new Map();
       for (let o = 0; ; o += 1000) {
-        const p = await (await api(`${TAULA}?select=coleccio,id,dades,versio&order=coleccio,id&limit=1000&offset=${o}`)).json();
+        const p = await (await api(`${TAULA}?select=coleccio,id,dades,versio&empresa_id=eq.${EMP}&order=coleccio,id&limit=1000&offset=${o}`)).json();
         p.forEach((x) => n.set(clau(x.coleccio, x.id), x));
         if (p.length < 1000) break;
       }
@@ -57,7 +59,7 @@
   // Mirada lleugera: només torna a carregar-ho tot si alguna cosa ha canviat.
   async function mira() {
     try {
-      const d = await (await api('/rest/v1/rpc/obrador_empremta', { method: 'POST', headers: J, body: '{}' })).json();
+      const d = await rpc('obrador_empremta', { p_empresa: EMP });
       if (d !== empremta) { await carrega(); empremta = d; }
     } catch (e) { if (!carregat) oients.forEach((o) => o.err && o.err(e)); }
   }
@@ -79,7 +81,7 @@
           r = await (await api(TAULA + filtre(col, id) + q, { method: 'PATCH', headers: { ...J, Prefer: 'return=representation' }, body: JSON.stringify({ dades }) })).json();
           if (!r.length) { if (perfil && perfil.rol === 'lectura') throw err('invalid_argument'); await carrega(); throw err('conflicte'); }
         } else {
-          try { r = await (await api(TAULA, { method: 'POST', headers: { ...J, Prefer: 'return=representation' }, body: JSON.stringify({ coleccio: col, id, dades }) })).json(); }
+          try { r = await (await api(TAULA, { method: 'POST', headers: { ...J, Prefer: 'return=representation' }, body: JSON.stringify({ empresa_id: EMP, coleccio: col, id, dades }) })).json(); }
           catch (e) { if (e.code === 'unavailable') { await carrega(); if (files.has(k)) throw err('conflicte'); } throw e; }
         }
         files.set(k, r[0]); avisa(col);
@@ -96,22 +98,23 @@
     collection: (col) => ({ doc: (id) => doc(col, id), onSnapshot(f, e) { const o = { col, f, err: e }; oients.push(o); emet(o); return () => oients.splice(oients.indexOf(o), 1); } }),
     // Crea molts documents de cop; cada crida es desa sencera o gens.
     async crea(col, l) {
-      const r = await (await api(TAULA, { method: 'POST', headers: { ...J, Prefer: 'return=representation' }, body: JSON.stringify(l.map((x) => ({ coleccio: col, id: x.id, dades: x.dades }))) })).json();
+      const r = await (await api(TAULA, { method: 'POST', headers: { ...J, Prefer: 'return=representation' }, body: JSON.stringify(l.map((x) => ({ empresa_id: EMP, coleccio: col, id: x.id, dades: x.dades }))) })).json();
       r.forEach((x) => files.set(clau(x.coleccio, x.id), x)); avisa(col);
     },
     doc: (cami) => { const [c, i] = cami.split('/'); return doc(c, i); },
   };
 
   /* ---------- Fitxers ---------- */
+  const cami = (id) => String(id).split('/').map(encodeURIComponent).join('/');
   const assets = {
     async upload(fitxer, { type }) {
-      const id = crypto.randomUUID();
-      await api(`/storage/v1/object/${BUCKET}/${id}`, { method: 'POST', headers: { 'Content-Type': type, 'x-upsert': 'false' }, body: fitxer });
+      const id = EMP + '/' + crypto.randomUUID();   // cada empresa a la seva carpeta
+      await api(`/storage/v1/object/${BUCKET}/${cami(id)}`, { method: 'POST', headers: { 'Content-Type': type, 'x-upsert': 'false' }, body: fitxer });
       return { id, sizeBytes: fitxer.size, contentType: type };
     },
-    async delete(id) { await api(`/storage/v1/object/${BUCKET}/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
+    async delete(id) { await api(`/storage/v1/object/${BUCKET}/${cami(id)}`, { method: 'DELETE' }); },
   };
-  window.ObradorBaixa = async (id) => (await api(`/storage/v1/object/authenticated/${BUCKET}/${encodeURIComponent(id)}`)).blob();
+  window.ObradorBaixa = async (id) => (await api(`/storage/v1/object/authenticated/${BUCKET}/${cami(id)}`)).blob();
   window.ObradorBlob = (id) => (signats[id] && signats[id].u) || '#documents';
   window.ObradorSigna = async (ids) => {
     const falten = ids.filter((i) => !signats[i] || signats[i].t < Date.now() - 1800000);
@@ -126,9 +129,25 @@
     return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#E8A200"/><text x="20" y="26" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="600" fill="#1A1300">${t}</text></svg>`);
   };
   const user = {
-    async me() { return { id: perfil.user_id, name: perfil.nom, avatarUrl: inicials(perfil.nom), canEdit: perfil.rol !== 'lectura' }; },
-    async can(q) { return q === 'assets.write' ? perfil.rol === 'admin' : perfil.rol !== 'lectura'; },
+    async me() { return { id: perfil.user_id, name: perfil.nom, avatarUrl: inicials(perfil.nom), canEdit: perfil.rol !== 'lectura', rol: perfil.rol }; },
+    async can(q) { return q === 'assets.write' ? perfil.rol === 'gerent' : perfil.rol !== 'lectura'; },
     async profiles(ids) { const r = {}; ids.forEach((i) => { r[i] = { name: membres[i] || '' }; }); return r; },
+  };
+  // Per als mòduls d'empresa, usuaris, exportació i plataforma (obrador-empresa.js).
+  window.Obrador = {
+    get empresa() { return EMP; }, get rol() { return perfil && perfil.rol; }, get perfil() { return perfil; },
+    get empreses() { return meves.filter((x) => x.obrador_empreses.estat === 'activa').map((x) => ({ id: x.empresa_id, nom: x.obrador_empreses.nom, rol: x.rol, baixa: x.obrador_empreses.baixa_sol })); },
+    get super() { return esSuper; }, get files() { return [...files.values()]; },
+    rpc, api, bucket: BUCKET, cami,
+    async fn(accio, cos) {
+      const r = await fetch(URL_ + '/functions/v1/obrador-admin', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ accio, empresa: EMP, ...(cos || {}) }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(d.error || "No s'ha pogut fer."), { message_ca: d.error });
+      return d;
+    },
+    canvia(id) { try { localStorage.setItem(MEM_EMP, id); } catch (e) {} location.hash = ''; location.reload(); },
+    enllac(tk, tipus) { return location.origin + location.pathname + '#token_hash=' + encodeURIComponent(tk) + '&type=' + (tipus || 'invite'); },
+    surt: () => surt(),
   };
   window.claude = { use: async (n) => ({ db, user, assets: perfil && perfil.rol === 'lectura' ? null : assets }[n] || null) };
 
@@ -161,10 +180,21 @@
     if (!URL_ || !KEY) return pantalla('Falta configurar la connexió', "Omple public/config.js amb l'adreça i la clau pública del projecte de Supabase.", [], '', null);
     const entra = async () => {
       const sub = JSON.parse(atob(ses.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub;
-      const m = await (await api('/rest/v1/obrador_membres?select=user_id,nom,rol')).json();
-      perfil = m.find((x) => x.user_id === sub);
-      if (!perfil) return pantalla('Encara no tens accés', "El teu compte existeix, però ningú l'ha afegit a l'Obrador. Demana-ho a qui l'administra.", [], '', null, ['Surt', surt]);
-      m.forEach((x) => { membres[x.user_id] = x.nom; });
+      const m = await (await api(`/rest/v1/obrador_membres?select=user_id,empresa_id,nom,rol,acceptat,obrador_empreses(id,nom,estat,baixa_sol)&user_id=eq.${sub}`)).json();
+      meves = m.filter((x) => x.obrador_empreses);
+      try { esSuper = !!((await rpc('obrador_jo')) || {}).super; } catch (e) { esSuper = false; }
+      const actives = meves.filter((x) => x.obrador_empreses.estat === 'activa');
+      if (!actives.length) {
+        if (meves.length) return pantalla("L'accés està suspès", "L'Obrador de la teva empresa no està actiu ara mateix. Parla amb el gerent de la teva empresa o amb el servei.", [], '', null, ['Surt', surt]);
+        return pantalla('Encara no tens accés', "El teu compte existeix, però ningú l'ha afegit a cap empresa de l'Obrador. Demana-ho al gerent de la teva empresa.", [], '', null, ['Surt', surt]);
+      }
+      let tria = null; try { tria = localStorage.getItem(MEM_EMP); } catch (e) {}
+      const p = actives.find((x) => x.empresa_id === tria) || (actives.length === 1 ? actives[0] : null);
+      if (!p) return triaEmpresa(actives);
+      perfil = p; EMP = p.empresa_id;
+      if (!perfil.acceptat) return accepta();
+      const tots = await (await api(`/rest/v1/obrador_membres?select=user_id,nom&empresa_id=eq.${EMP}`)).json();
+      tots.forEach((x) => { membres[x.user_id] = x.nom; });
       const d = document.getElementById('acces'); if (d) d.remove();
       document.body.classList.remove('bloquejat');
       await boot(); await mira();
@@ -172,6 +202,25 @@
       document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - darrer > 3000) mira(); });
       const b = document.createElement('button'); b.className = 'surt'; b.type = 'button'; b.textContent = 'Surt'; b.onclick = surt;
       document.getElementById('who').after(b);
+      document.dispatchEvent(new CustomEvent('obrador-empresa'));
+    };
+    const triaEmpresa = (l) => {
+      pantalla('Tria l’empresa', 'Tens accés a més d’una empresa. Pots canviar-la després des del menú.', [], '', null, ['Surt', surt]);
+      const c = document.querySelector('#acces .acces-camps');
+      l.forEach((x) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn acces-empresa'; b.textContent = x.obrador_empreses.nom;
+        b.onclick = async () => { try { localStorage.setItem(MEM_EMP, x.empresa_id); } catch (e) {} perfil = null; EMP = null; await entra(); };
+        c.append(b);
+      });
+    };
+    const accepta = () => {
+      pantalla('Abans de començar', "Per fer servir l'Obrador cal que acceptis les condicions del servei i que llegeixis com tractem les dades.", [['ok', 'He llegit i accepto les condicions del servei i la política de privadesa', 'checkbox', 'off']], 'Accepta i entra', async (v) => {
+        if (!v.ok) throw ca('Cal marcar la casella per continuar.');
+        await rpc('obrador_accepta'); perfil.acceptat = new Date().toISOString(); await entra();
+      }, ['Surt', surt]);
+      const t = document.createElement('p'); t.className = 'acces-text acces-legal';
+      t.innerHTML = '<a href="legal/condicions.html" target="_blank" rel="noopener">Condicions del servei</a> · <a href="legal/privadesa.html" target="_blank" rel="noopener">Política de privadesa</a> · <a href="legal/encarrec.html" target="_blank" rel="noopener">Encàrrec de tractament</a>';
+      document.querySelector('#acces .acces-camps').before(t);
     };
     const nova = () => pantalla('Tria la contrasenya', 'Mínim 10 caràcters.', [['c1', 'Contrasenya nova', 'password', 'new-password'], ['c2', 'Repeteix-la', 'password', 'new-password']], 'Desa la contrasenya', async (v) => {
       if (v.c1.length < 10) throw ca('Ha de tenir 10 caràcters o més.');
@@ -190,6 +239,13 @@
     }, ['Torna', login]);
     // Enllaç d'invitació o de recuperació que arriba per correu.
     const h = new URLSearchParams(location.hash.slice(1));
+    // Enllaç que fa el gerent des de «Usuaris» (no depèn del correu de Supabase).
+    if (h.get('token_hash')) {
+      const tipus = h.get('type') === 'recovery' ? 'recovery' : 'invite', th = h.get('token_hash');
+      history.replaceState(null, '', location.pathname);
+      try { guarda(deToken(await auth('verify', { method: 'POST', body: JSON.stringify({ type: tipus, token_hash: th }) }))); return nova(); }
+      catch (e) { return pantalla('Aquest enllaç ja no serveix', "Pot ser que hagi caducat o que ja s'hagi fet servir. Demana'n un de nou a qui t'ha convidat.", [], '', null, ['Entra amb la contrasenya', login]); }
+    }
     if (h.get('access_token')) {
       const tipus = h.get('type');
       guarda(deToken({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_in: h.get('expires_in') }));
