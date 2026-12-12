@@ -1,0 +1,31 @@
+~V|OBRADOR PROVES|FIEBDC-3/2020\12122026|Presto 2025||ANSI||2|
+~K|\2\2\3\2\2\2\2\EUR\|0\13\6\\|
+~C|FAC01##||Rehabilitació de façana · carrer de prova 12|62450.30||0|
+~C|01#||Bastides i mitjans auxiliars|0||0|
+~C|02#||Façana principal|0||0|
+~C|02.1#||Revestiments|0||0|
+~C|01.01|m²|Bastida tubular, muntatge i desmuntatge|11.20||0|
+~C|02.01|m²|Repicat d'arrebossat existent|14.80||0|
+~C|02.02|m²|Fons de morter de calç|18.35||0|
+~C|02.03|m²|Estucat a la calç|32.10||0|
+~C|02.04|ml|Reparació de cornisa|0||0|
+~C|MO001|h|Oficial 1a paleta|24.50||1|
+~C|MO002|h|Manobre|20.10||1|
+~C|MQ01|h|Martell elèctric|3.20||2|
+~C|MT01|kg|Calç aèria|0.42||3|
+~C|MT02|m³|Sorra rentada|28.00||3|
+~C|MT03|m²|Lloguer bastida|4.10||3|
+~C|AUX01|m³|Morter de calç 1:3|0||0|
+~C|%CI|%|Costos indirectes|3||0|
+~D|FAC01##|01#\1\1\02#\1\1\|
+~D|01#|01.01\1\850\|
+~D|02#|02.1#\1\1\02.04\1\40\|
+~D|02.1#|02.01\1\700\02.02\1\700\02.03\1\700\|
+~D|01.01|MO001\1\0.12\MO002\1\0.12\MT03\1\1\|
+~D|02.01|MO002\1\0.45\MQ01\1\0.3\%CI\1\0.03\|
+~D|02.02|MO001\1\0.35\MO002\1\0.20\AUX01\1\0.02\|
+~D|02.03|MO001\1\0.9\MT01\1\4\|
+~D|02.04|MO001\1\1.5\MO002\1\1\MT01\1\2\|
+~D|AUX01|MO002\1\1.5\MT01\1\250\MT02\1\1.1\|
+~M|02.1#\02.01|1\1\|712.50|\Façana carrer\2\25\14.25\\|
+~T|02.03|Estucat a la calç amb pigments naturals, aplicat en dues capes sobre fons de morter, inclosa la protecció de fusteries.|

@@ -66,6 +66,13 @@ pt('fp2', '2026-09-11', 'fa1', 20, 'rp-9', 'Oficial Segon', 'Oficial 2a', 21);
 pt('fp3', '2026-10-05', 'fa1', 40, 'rp-8', 'Oficial Primer', 'Oficial 1a', 24);
 pt('fp4', '2026-10-20', 'fa2', 30, 'rp-8', 'Oficial Primer', 'Oficial 1a', 24);
 pt('fp5', '2026-11-03', 'fa2', 16, 'rp-9', 'Oficial Segon', 'Oficial 2a', 21);
+// Mà d'obra per partida: centres de cost de RèCOP enllaçats amb partides (hores previstes del BC3)
+posa('obres', 'o3', { codi: '10003', nom: 'Façana de prova', estat: 'En execució', capitols: ['02 Façana principal'], recopCentres: [{ id: 'cc-rep', nom: 'Repicat' }, { id: 'cc-est', nom: 'Estucat' }, { id: 'cc-bas', nom: 'Bastida' }], centresImp: { 'cc-est': { tp: 'p', v: 'f3' } } });
+posa('partides', 'f1', { obraId: 'o3', codi: '02.01', capitol: '02 Façana principal', descripcio: "Repicat d'arrebossat existent", unitat: 'm²', amidament: 700, preuVenda: 14.8, costUnit: 10, executat: 350, horesUnit: 0.45, moUnit: 9.05, origen: 'BC3' });
+posa('partides', 'f2', { obraId: 'o3', codi: '02.02', capitol: '02 Façana principal', descripcio: 'Fons de morter de calç', unitat: 'm²', amidament: 700, preuVenda: 18.35, costUnit: 15, executat: 0, horesUnit: 0.58, origen: 'BC3' });
+posa('partides', 'f3', { obraId: 'o3', codi: '02.03', capitol: '02 Façana principal', descripcio: 'Estucat a la calç', unitat: 'm²', amidament: 700, preuVenda: 32.1, costUnit: 24, executat: 100, horesUnit: 0.9, origen: 'BC3' });
+[['w1', 'cc-rep'], ['w2', 'cc-rep'], ['w3', 'cc-est'], ['w4', null]].forEach(([id, cc], i) => posa('parts', 'rc-' + id, { data: '2026-11-1' + i, obraId: 'o3', treballador: 'Oficial ' + id, ofici: 'Oficial 1a', hores: 8, preuHora: 25, dietes: 0, desplacament: 0, origen: 'RECOPAPP', recopId: id, ...(cc ? { recopCentres: [{ id: cc, nom: cc === 'cc-rep' ? 'Repicat' : 'Estucat' }] } : {}) }));
+posa('parts', 'rc-w5', { data: '2026-11-15', obraId: 'o3', treballador: 'Manobre', hores: 8, preuHora: 20, origen: 'RECOPAPP', recopId: 'w5', recopCentres: [{ id: 'cc-rep', nom: 'Repicat' }, { id: 'cc-est', nom: 'Estucat' }] });
 window.FILES = files; window.CRIDES = []; window.PUJATS = {}; window.ROL = 'edicio';
 const js = (d, s = 200) => new Response(JSON.stringify(d), { status: s });
 const tk = () => 'x.' + btoa(JSON.stringify({ sub: uid })) + '.y';
