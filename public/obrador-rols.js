@@ -38,11 +38,12 @@
     cap_grup: 'Veu les obres on consta com a cap de grup.',
     cap_obra: "Veu les obres on consta com a cap d'obra o de producció, els avisos de «Requereix atenció», els parts de treball i el diari d'obra.",
     cap_produccio: "Veu les obres on consta com a cap de producció o d'obra, els avisos de «Requereix atenció», els parts de treball i el diari d'obra.",
-    encarregat: "Obres, parts de treball, diari d'obra, personal, maquinària i documents. No veu imports, compres, estudis ni la planificació.",
+    encarregat: "Les obres on consta com a encarregat/ada, amb els parts de treball i el diari d'obra. També personal, maquinària i documents. No veu imports, compres, estudis ni la planificació.",
   });
 })();
-const ROL_CAMP = { cap_area: 'capArea', cap_grup: 'capGrup', cap_obra: 'cap', cap_produccio: 'capProd' };
-const CAMP_ROL = { capArea: 'cap_area', capGrup: 'cap_grup', cap: 'cap_obra', capProd: 'cap_produccio' };
+const ROL_CAMP = { cap_area: 'capArea', cap_grup: 'capGrup', cap_obra: 'cap', cap_produccio: 'capProd', encarregat: 'encObra' };
+(() => { const c = M.obres.camps; if (c.some((f) => f.k === 'encObra')) return; const i = c.findIndex((f) => f.k === 'capProd'); c.splice(i < 0 ? c.length : i + 1, 0, { k: 'encObra', l: 'Encarregat/ada', tp: 'text' }); })();
+const CAMP_ROL = { capArea: 'cap_area', capGrup: 'cap_grup', cap: 'cap_obra', capProd: 'cap_produccio', encObra: 'encarregat' };
 const rolAra = () => rolMeu() || 'gerent'; // sense multiempresa (mode de prova antic): com el gerent
 const nomNorm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
 const roJo = () => nomNorm((OB() && OB().perfil && OB().perfil.nom) || (ME && ME.name));
@@ -142,7 +143,7 @@ function obCard(o) {
     if (!avui && o.estat === 'En execució') av.push(['neu', "Diari d'avui pendent"]);
   }
   const r = rolAra(), enCap = r === 'cap_area' ? ['cap'] : ROL_CAMP[r] ? [] : ['capArea', 'capGrup', 'cap'];
-  const caps = [['capArea', "Cap d'àrea"], ['capGrup', 'Cap de grup'], ['cap', "Cap d'obra"], ['capProd', 'Cap de producció']].filter(([k]) => String(o[k] || '').trim() && !enCap.includes(k) && !(ROL_CAMP[r] === k)).map(([k, l]) => `<dt>${l}</dt><dd>${esc(o[k])}</dd>`).join('');
+  const caps = [['capArea', "Cap d'àrea"], ['capGrup', 'Cap de grup'], ['cap', "Cap d'obra"], ['capProd', 'Cap de producció'], ['encObra', 'Encarregat/ada']].filter(([k]) => String(o[k] || '').trim() && !enCap.includes(k) && !(ROL_CAMP[r] === k)).map(([k, l]) => `<dt>${l}</dt><dd>${esc(o[k])}</dd>`).join('');
   const diners = veuDiners() ? `<dt>Contracte</dt><dd class="mono">${fmtM(ec.vigent)}</dd><dt>Certificat</dt><dd class="mono">${fmtM(f.certificat)}</dd><dt>Marge net</dt><dd class="mono" style="color:${ec.netPct == null ? 'inherit' : ec.netPct < 0 ? 'var(--bad)' : 'var(--ok)'}">${p1(ec.netPct)}</dd>` : '';
   const def = esc(JSON.stringify({ obraId: o.id }));
   return `<section class="panel"><h2><a href="#obra-${esc(o.id)}" style="color:inherit;text-decoration:none"><span class="code">${esc(o.codi || '')}</span> ${esc(o.nom || '')}</a><span class="sp"></span>${pill(o.estat)}</h2><div class="pb">
@@ -158,7 +159,7 @@ const nObres = (n) => `${n} ${n === 1 ? 'obra' : 'obres'}`;
 const roCards = (obs) => `<div class="ob-cards">${obs.map(obCard).join('')}</div>`;
 function obresPerCaps(obs) {
   const r = rolAra();
-  if (r === 'cap_obra' || r === 'cap_grup' || r === 'cap_produccio') return roCards(obs);
+  if (['cap_obra', 'cap_grup', 'cap_produccio', 'encarregat'].includes(r)) return roCards(obs);
   if (r === 'cap_area') {
     const lliures = obs.filter((o) => !String(o.capArea || '').trim()), meves = obs.filter((o) => !lliures.includes(o));
     return roAgrupa(meves, 'cap').map(([n, l]) => `<div class="ob-grup"><h2>${esc(n || "Sense cap d'obra")}<small>${n ? "Cap d'obra · " : ''}${nObres(l.length)}</small></h2>${roCards(l)}</div>`).join('')
@@ -178,7 +179,7 @@ function obresHtml() {
   const r = rolAra(), q = nomNorm(OBV.q), vis = obresVisibles().filter((o) => !q || nomNorm([o.codi, o.nom, o.client, o.ubicacio, o.capArea, o.capGrup, o.cap, o.capProd].join(' ')).includes(q));
   const act = vis.filter((o) => !OB_TANCADES.includes(o.estat)).sort((a, b) => OB_ACTIVES.indexOf(a.estat) - OB_ACTIVES.indexOf(b.estat) || String(a.codi).localeCompare(String(b.codi)));
   const tan = vis.filter((o) => OB_TANCADES.includes(o.estat));
-  const qui = { cap_area: "Les teves obres, per cap d'obra, i les que encara no tenen cap d'àrea.", cap_grup: 'Les obres on constes com a cap de grup.', cap_obra: "Les obres on constes com a cap d'obra o de producció.", cap_produccio: "Les obres on constes com a cap de producció o d'obra." }[r] || "Totes les obres de l'empresa, per cap d'àrea, cap de grup i cap d'obra.";
+  const qui = { encarregat: 'Les obres on constes com a encarregat/ada.', cap_area: "Les teves obres, per cap d'obra, i les que encara no tenen cap d'àrea.", cap_grup: 'Les obres on constes com a cap de grup.', cap_obra: "Les obres on constes com a cap d'obra o de producció.", cap_produccio: "Les obres on constes com a cap de producció o d'obra." }[r] || "Totes les obres de l'empresa, per cap d'àrea, cap de grup i cap d'obra.";
   const cos = OBV.vista === 'llista' ? ambObresMeves(() => listHtml('obres', null))
     : (act.length ? obresPerCaps(act) : `<div class="empty"><b>${ROL_CAMP[r] ? 'Encara no tens cap obra assignada' : 'Cap obra activa'}</b>${ROL_CAMP[r] ? `Quan el ${r === 'cap_area' ? 'gerent' : "cap d'àrea"} et posi a la fitxa d'una obra, la veuràs aquí.` : "Dona d'alta una obra o revisa els filtres."}</div>`) + obTancadesHtml(tan);
   return `<div class="head"><div><div class="eyebrow">Obres</div><h1>Obres</h1></div><span class="sp"></span>
@@ -206,7 +207,7 @@ document.addEventListener('input', (e) => {
 function ambSelObres(keep, fn) { if (!ROL_CAMP[rolAra()]) return fn(); const d = S.obres; S.obres = d.filter((o) => obraVisible(o) || o.id === keep); try { return fn(); } finally { S.obres = d; } }
 
 /* ---------- Fitxa de l'obra: caps triats de la llista d'usuaris ---------- */
-const CAMP_ROLS = { capArea: ['cap_area'], capGrup: ['cap_grup'], cap: ['cap_obra', 'cap_produccio'], capProd: ['cap_produccio', 'cap_obra'] };
+const CAMP_ROLS = { capArea: ['cap_area'], capGrup: ['cap_grup'], cap: ['cap_obra', 'cap_produccio'], capProd: ['cap_produccio', 'cap_obra'], encObra: ['encarregat'] };
 const meuNom = () => String((OB() && OB().perfil && OB().perfil.nom) || (ME && ME.name) || '').trim();
 function capOpcions(k) {
   const ms = (OB() && OB().membres) || [];
@@ -226,7 +227,7 @@ openForm = function (mk, id, def) {
   const pot = (k) => r === 'gerent' || (r === 'cap_area' && (!ob || esMeva(ob, 'capArea') || !String(ob.capArea || '').trim()));
   Object.keys(CAMP_ROL).forEach((k) => { const el = fm.elements[k]; if (el && !pot(k)) { el.disabled = true; el.title = "L'assigna el cap d'àrea de l'obra."; } });
   const b = $('#drawerHost .body');
-  if (b && !b.querySelector('.cap-nota')) b.insertAdjacentHTML('beforeend', `<div class="small cap-nota">Els caps es trien sempre de la llista d'usuaris (Compte → Usuaris i rols). Cada cap d'àrea s'assigna les seves obres i hi posa el cap de grup, el cap d'obra i el cap de producció. Com a cap d'obra o de producció es pot triar qualsevol cap d'obra o de producció.</div>`);
+  if (b && !b.querySelector('.cap-nota')) b.insertAdjacentHTML('beforeend', `<div class="small cap-nota">Els caps es trien sempre de la llista d'usuaris (Compte → Usuaris i rols). Cada cap d'àrea s'assigna les seves obres i hi posa el cap de grup, el cap d'obra, el cap de producció i l'encarregat/ada. Com a cap d'obra o de producció es pot triar qualsevol cap d'obra o de producció.</div>`);
 };
 
 /* ---------- Licitacions i pressupostos privats ---------- */
