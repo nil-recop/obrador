@@ -28,3 +28,15 @@ Els treballadors i encarregats no tenen compte: cadascú té una fitxa a *Person
 ## Proves
 
 `python -m http.server 8765 --bind 127.0.0.1` i obriu `http://localhost:8765/proves/` i `proves/lectura.html` (lectura de documents i d'Excel). Per veure la web amb dades inventades, obriu `proves/app.html`.
+
+## IA (Claude)
+
+La IA corre al servidor: funció `supabase/functions/obrador-ia` (Supabase Edge Functions). La clau de Claude **no** és mai a la web: es desa com a secret `ANTHROPIC_API_KEY` a Supabase → Edge Functions → Secrets. Només hi poden cridar els membres amb rol `edicio` o `admin`.
+
+- **Comparatius**: en adjuntar una oferta en PDF o foto, Claude posa els preus a cada línia, marca el que no inclou o inclou en part i omple l'empresa i les condicions. La taula «Abast homogeneïtzat» valora el que falta amb la mitjana de les altres ofertes (o el cost objectiu). Per desactivar la lectura automàtica: `localStorage['obrador-ia-auto'] = '0'` (queda el botó «Llegeix amb IA»).
+- **Obra → Partides → Revisió d'amidaments amb IA**: compara partides i amidaments amb el plec (col·lecció `revisions`).
+- **Parts de treball / Diari → Part amb IA**: text dictat, fotos o full de parts → parts i diari.
+- **Tauler → Resum setmanal de desviacions** (col·lecció `resums`).
+- Altres mòduls poden fer servir `ObradorIA.crida(tasca, dades)` i `ObradorIA.fitxerB64(blob)`; les tasques són al mapa `TASQUES` de la funció.
+
+Instal·lació: desplegueu la funció (`supabase functions deploy obrador-ia --no-verify-jwt`; la funció comprova ella mateixa la sessió i el rol) i poseu el secret `ANTHROPIC_API_KEY`.
