@@ -79,7 +79,7 @@ document.addEventListener('input', (e) => { const k = e.target.dataset && e.targ
 let FE = null; // { id, nou, d }
 const feNova = (def) => {
   const oid = (def && def.obraId) || '', o = obra(oid) || {}, data = today();
-  return { num: nextCode('emeses'), tipus: 'Ordinària', data, venciment: diesMes(data, 30), obraId: oid, client: feClient(oid), nifClient: '', adrecaClient: '', concepte: '', iva: o.certIva || '21%', retencio: o.retGarantia ?? '', estat: 'Esborrany', linies: [{ concepte: '', q: 1, p: '' }], cobraments: [], notes: '', ...(def || {}) };
+  return { num: nextCode('emeses'), tipus: 'Ordinària', data, venciment: coVencCli(oid, data), obraId: oid, client: feClient(oid), nifClient: '', adrecaClient: '', concepte: '', iva: o.certIva || '21%', retencio: o.retGarantia ?? '', estat: 'Esborrany', linies: [{ concepte: '', q: 1, p: '' }], cobraments: [], notes: '', ...(def || {}) };
 };
 const _openFe = openForm;
 openForm = function (mk, id, def) { if (mk !== 'emeses') return _openFe(mk, id, def); feObre(id, def); };
@@ -108,6 +108,7 @@ function fePinta() {
    ${sel('iva', 'IVA', FE_IVA)}${inp('retencio', 'Retenció de garantia (%)', 'inputmode="decimal"')}
    <div class="fld"><label for="fe-estat">Estat</label><select id="fe-estat" data-fe="estat" ${dis}>${['Esborrany', 'Emesa', 'Anul·lada'].map((x) => `<option value="${x}" ${x === (d.estat === 'Esborrany' || d.estat === 'Anul·lada' ? d.estat : 'Emesa') ? 'selected' : ''}>${x === 'Emesa' ? 'Emesa (registrada)' : x}</option>`).join('')}</select></div>
    <div class="fld"><label>Situació</label><div style="padding:8px 0">${pill(e)}</div></div></div>
+   ${d.obraId ? `<div class="small">Condicions de cobrament de l'obra: ${esc(coResumCli(d.obraId))}</div>` : ''}
    <div><b>Línies</b><div class="tw"><table><thead><tr><th>Concepte</th><th class="num">Quantitat</th><th class="num">Preu</th><th class="num">Import</th><th></th></tr></thead><tbody>${(d.linies || []).map(lin).join('')}</tbody></table></div>${dis ? '' : '<button class="btn sm" type="button" data-act="feNovaL" style="margin-top:6px">+ Línia</button>'}</div>
    <div class="calc">${f('Base imposable', fmtM(t.base))}${f(`IVA ${/^ISP/.test(d.iva) ? '(ISP)' : esc(d.iva || '')}`, fmtM(t.iva))}${f('Total factura', fmtM(t.total), 1)}${f(`Retenció de garantia ${fmtN(feN(d.retencio) || 0)}%`, '−' + fmtM(t.ret))}${f('A cobrar', fmtM(t.aCobrar), 1)}${f('Cobrat', fmtM(t.cobrat))}${f('Pendent', fmtM(t.pend), 1)}${t.ret ? f('Garantia pendent', fmtM(t.garPend)) : ''}</div>
    <div><b>Cobraments</b>${(d.cobraments || []).length ? `<div class="tw"><table><thead><tr><th>Data</th><th>Tipus</th><th>Forma</th><th class="num">Import</th><th></th></tr></thead><tbody>${d.cobraments.map(cob).join('')}</tbody></table></div>` : '<div class="small">Encara no s\'ha cobrat res.</div>'}
@@ -139,9 +140,9 @@ function feCalc() {
 document.addEventListener('change', (e) => {
   const t = e.target; if (!FE || !t.closest || !t.closest('#drawerHost')) return;
   const d = FE.d, k = t.dataset.fe;
-  if (k === 'obraId') { const o = obra(d.obraId) || {}; d.client = feClient(d.obraId) || d.client; d.iva = o.certIva || d.iva; if (o.retGarantia != null && o.retGarantia !== '') d.retencio = o.retGarantia; d.certificacioId = ''; }
+  if (k === 'obraId') { const o = obra(d.obraId) || {}; d.client = feClient(d.obraId) || d.client; d.iva = o.certIva || d.iva; if (o.retGarantia != null && o.retGarantia !== '') d.retencio = o.retGarantia; if (FE.nou && d.data) d.venciment = coVencCli(d.obraId, d.data); d.certificacioId = ''; }
   if (k === 'certificacioId' && d.certificacioId) { const c = S.certificacions.find((x) => x.id === d.certificacioId); if (c) { d.linies = [{ concepte: `Certificació núm. ${c.num} — ${nomMesC(String(c.mes || c.data || '').slice(0, 7)).toLowerCase()}`, q: 1, p: certPer(c) }]; d.iva = c.iva || d.iva; if (!d.concepte) d.concepte = `Certificació núm. ${c.num}`; } }
-  if (k === 'data' && d.data && FE.nou) d.venciment = diesMes(d.data, 30);
+  if (k === 'data' && d.data && FE.nou) d.venciment = coVencCli(d.obraId, d.data);
   if (k === 'tipus' && d.tipus === 'Rectificativa' && FE.nou && !/^FR/.test(d.num)) d.num = d.num.replace(/^FE/, 'FER');
   if (k === 'rectificaId' && d.rectificaId) { const x = S.emeses.find((y) => y.id === d.rectificaId); if (x) { d.obraId = x.obraId; d.client = x.client; d.nifClient = x.nifClient; d.adrecaClient = x.adrecaClient; d.iva = x.iva; d.retencio = x.retencio; d.linies = (x.linies || []).map((l) => ({ concepte: 'Rectificació: ' + (l.concepte || ''), q: -(feN(l.q) || 0), p: feN(l.p) })); } }
   if (['obraId', 'certificacioId', 'tipus', 'rectificaId', 'data', 'estat', 'iva', 'retencio'].includes(k)) feRepinta();
@@ -179,10 +180,10 @@ document.addEventListener('click', async (e) => {
   const d = FE.d;
   if (t === 'feNovaL') { d.linies.push({ concepte: '', q: 1, p: '' }); feRepinta(); }
   else if (t === 'feTreuL') { d.linies.splice(+a.dataset.i, 1); feRepinta(); }
-  else if (t === 'feNouC') { (d.cobraments = d.cobraments || []).push({ data: today(), tipus: 'Normal', forma: 'Transferència', import: '' }); feRepinta(); }
+  else if (t === 'feNouC') { (d.cobraments = d.cobraments || []).push({ data: today(), tipus: 'Normal', forma: coForma(d.obraId), import: '' }); feRepinta(); }
   else if (t === 'feTreuC') { d.cobraments.splice(+a.dataset.i, 1); feRepinta(); }
-  else if (t === 'feTotCobrat') { const x = feTot(d); (d.cobraments = d.cobraments || []).push({ data: today(), tipus: 'Normal', forma: 'Transferència', import: x.pend }); if (d.estat === 'Esborrany') d.estat = 'Emesa'; feRepinta(); }
-  else if (t === 'feGarantia') { const x = feTot(d); (d.cobraments = d.cobraments || []).push({ data: today(), tipus: 'Garantia', forma: 'Transferència', import: x.garPend }); feRepinta(); }
+  else if (t === 'feTotCobrat') { const x = feTot(d); (d.cobraments = d.cobraments || []).push({ data: today(), tipus: 'Normal', forma: coForma(d.obraId), import: x.pend }); if (d.estat === 'Esborrany') d.estat = 'Emesa'; feRepinta(); }
+  else if (t === 'feGarantia') { const x = feTot(d); (d.cobraments = d.cobraments || []).push({ data: today(), tipus: 'Garantia', forma: coForma(d.obraId), import: x.garPend }); feRepinta(); }
   else if (t === 'feDesa') feDesa();
   else if (t === 'feDel') {
     if (!a.classList.contains('arm')) { a.classList.add('arm'); a.textContent = 'Confirma: elimina'; setTimeout(() => { if (a.isConnected) { a.classList.remove('arm'); a.textContent = 'Elimina'; } }, 4000); return; }

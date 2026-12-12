@@ -47,6 +47,8 @@ posa('estudis', 'es1', { nom: 'Estudi de prova', oportunitatId: 'op1', estat: 'E
 posa('tercers', 't1', { nom: 'Paletes Prova SL', nif: 'B00000000', rc: dia(12), ss: dia(-3), hisenda: dia(200), prlDoc: dia(100), rea: 'Sí' });
 posa('diari', 'd1', { data: dia(-1), obraId: 'o2', temps: 'Pluja', jornada: 'Parcial per meteorologia', personal: 4, hores: 20, feina: 'Repicat de façana nord', incidencies: 'Bastida mullada: s\'atura a les 12 h' });
 files.get('obres/o2').dades.cap = 'Joan Prova';
+Object.assign(files.get('obres/o2').dades, { certRol: 'Subcontractista', certIva: '10%', retGarantia: 5, garMesos: 12, fi: dia(60), cobForma: 'Confirming', cobDies: 60, cobDia: '10, 25', pagRetSub: 5, pagForma: 'Pagaré', pagDies: 90 });
+posa('certificacions', 'k4', { obraId: 'o2', num: 4, origen: 70000, estat: 'Conformada', data: dia(-2), iva: '10%' });
 posa('emeses', 'e1', { num: 'FE-1', obraId: 'o2', data: dia(-40), venciment: dia(-10), estat: 'Emesa', iva: '21%', linies: [{ q: 1, p: 10000 }] });
 posa('emeses', 'e2', { num: 'FE-2', obraId: 'o2', data: dia(-5), venciment: dia(25), estat: 'Emesa', iva: '21%', linies: [{ q: 1, p: 20000 }] });
 posa('factures', 'r8', { num: 'R8', sentit: 'Rebuda', obraId: 'o2', base: 5000, iva: '21%', data: dia(-20), tercer: 'Paletes Prova SL' });

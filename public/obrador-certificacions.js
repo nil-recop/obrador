@@ -131,7 +131,7 @@ function certPinta(menys) {
   for (const [mk, g] of [['partides', t.part], ['modificats', t.mod]]) for (const k of ['m', 'o']) { const c = document.querySelector(`[data-ct="${mk}${k}"]`); if (c) c.textContent = fmtM(g[k]); }
   document.querySelectorAll('[data-cc]').forEach((c) => { const g = t.caps[c.dataset.cc] || { m: 0, o: 0 }; c.textContent = `${fmtM(g.m)} · ${fmtM(g.o)}`; });
   const cr = { to: t.origen, ta: t.ant, tm: t.mes, ti: t.iva, tt: t.total }; Object.keys(cr).forEach((k) => { document.querySelector(`[data-cr=${k}]`).textContent = fmtM(cr[k]); });
-  document.querySelector('[data-cl=ti]').textContent = String(d.iva).startsWith('ISP') ? 'IVA (inversió del subjecte passiu)' : `IVA ${d.iva}`;
+  document.querySelector('[data-cl=ti]').textContent = String(d.iva).startsWith('ISP') ? 'IVA (inversió del subjecte passiu)' : /^Exempt/.test(d.iva) ? 'IVA (exempta)' : `IVA ${d.iva}`;
   const av = [];
   if (certsDe(CD.obra).some((c) => c.id !== CD.id && +c.num === +d.num)) av.push('Ja hi ha una certificació amb aquest número.');
   if (d.linies && Math.abs(t.linMes - t.mes) > 0.005) av.push(`Les línies del mes sumen ${fmtM(t.linMes)}, però la diferència amb la certificació anterior és ${fmtM(t.mes)}. ${prev && !prev.linies ? 'La certificació anterior no té detall: entra a «Amid. mes anterior» el que ja s\'havia certificat.' : 'Pot ser un arrodoniment o un preu canviat.'}`);
@@ -169,7 +169,7 @@ function certDades() {
   const hist = [...certsDe(oid).filter((x) => x.id !== CD.id && +x.num < +d.num).map((x) => ({ num: +x.num, o: +x.origen || 0 })), { num: +d.num, o: t.origen }];
   let a = 0; hist.forEach((h) => { h.m = r2(h.o - a); a = h.o; });
   const dt = new Date((d.data || d.fins) + 'T12:00:00'), llarg = dt.toLocaleDateString('ca-ES', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/ del (\d{4})/, ' de $1');
-  return { d, o, t, total, e, c, hist, titol: (o.certTitol || o.nom || '').toUpperCase(), client: o.certClient || o.client || '', rol: o.certRol || 'Contractista', per: `${fmtD(d.des)} - ${fmtD(d.fins)}`, signa: `${c.lloc ? c.lloc + ', ' : ''}${llarg}`, isp: String(d.iva).startsWith('ISP'),
+  return { d, o, t, total, e, c, hist, titol: (o.certTitol || o.nom || '').toUpperCase(), client: o.certClient || o.client || '', rol: o.certRol || 'Contractista', per: `${fmtD(d.des)} - ${fmtD(d.fins)}`, signa: `${c.lloc ? c.lloc + ', ' : ''}${llarg}`, isp: String(d.iva).startsWith('ISP'), ex: /^Exempt/.test(d.iva),
     lletra: lletres(t.total).toUpperCase(), nom: `${o.codi} CERT ${String(d.num).padStart(2, '0')} ${nomMesC(d.mes).toUpperCase().replace(/ DEL? /, ' ')}` };
 }
 /* La lletra estàndard del PDF no té tots els signes */
@@ -203,7 +203,7 @@ async function certPdf() {
   if (!doc.autoTable) { const at = window.jspdf.autoTable || (window.jspdfAutoTable && window.jspdfAutoTable.default) || window.autoTable; doc.autoTable = (q) => at(doc, q); }
   taula('partides', x.t.part, '', 'TOTAL', [217, 217, 217]); taula('modificats', x.t.mod, 'PREUS CONTRADICTORIS', 'TOTAL SOBRE PREUS CONTRADICTORIS', [238, 236, 225]);
   if (y > 240) { doc.addPage(); cap(true); y = 51; }
-  const res = [['IMPORT ACUMULAT CERTIFICACIÓ ACTUAL', x.t.origen], ['IMPORT ACUMULAT CERTIFICACIÓ ANTERIOR', x.t.ant], ['IMPORT DE CERTIFICACIÓ MENSUAL', x.t.mes], [x.isp ? 'IVA (INVERSIÓ DEL SUBJECTE PASSIU)' : `${x.d.iva.replace('%', ' %')} IVA`, x.t.iva], ['IMPORT A FACTURAR', x.t.total]];
+  const res = [['IMPORT ACUMULAT CERTIFICACIÓ ACTUAL', x.t.origen], ['IMPORT ACUMULAT CERTIFICACIÓ ANTERIOR', x.t.ant], ['IMPORT DE CERTIFICACIÓ MENSUAL', x.t.mes], [x.isp ? 'IVA (INVERSIÓ DEL SUBJECTE PASSIU)' : x.ex ? 'IVA (EXEMPTA)' : `${x.d.iva.replace('%', ' %')} IVA`, x.t.iva], ['IMPORT A FACTURAR', x.t.total]];
   doc.setFontSize(8); y += 5; res.forEach(([l, v], i) => { doc.setFont('helvetica', i === 2 || i === 4 ? 'bold' : 'normal'); doc.text(l, W - MX - 32, y, { align: 'right' }); doc.text(eur(v), W - MX, y, { align: 'right' }); y += 5; });
   /* Certificat */
   doc.addPage(); cap(false); y = 50; const neg = (b) => doc.setFont('helvetica', b ? 'bold' : 'normal');
@@ -213,8 +213,8 @@ async function certPdf() {
   doc.autoTable({ startY: y + 3, theme: 'grid', margin: { left: 25, right: 25, top: 45 }, styles: { font: 'helvetica', fontSize: 8.5, textColor: 0, lineColor: 0, lineWidth: 0.15, cellPadding: 1.8, halign: 'right' }, headStyles: { fillColor: [217, 217, 217], textColor: 0, halign: 'center' }, columnStyles: { 0: { halign: 'left' }, 3: { halign: 'center' } }, didDrawPage: () => cap(false),
     head: [['', 'CERTIFICACIÓ\nMENSUAL', 'TOTAL CERTIFICAT\nA ORIGEN', '% CERTIFICAT', 'PENDENT']], body: x.hist.map((h) => [`CERTIFICACIÓ ${h.num}`, eur(h.m), eur(h.o), x.total ? fmtN(h.o / x.total * 100) + '%' : '', eur(x.total - h.o)]) });
   y = doc.lastAutoTable.finalY + 10; if (y > 205) { doc.addPage(); cap(false); y = 55; } doc.setFontSize(9);
-  [['Total certificat abans IVA', x.t.mes, 1], [x.isp ? 'IVA (inversió del subjecte passiu)' : `IVA ${x.d.iva}`, x.t.iva, 0], ['Total a facturar' + (x.isp ? '' : ' IVA inclòs'), x.t.total, 1]].forEach(([l, v, b], i) => { if (i === 2) y += 3; neg(b); doc.text(l, 140, y, { align: 'right' }); doc.text(eur(v), 170, y, { align: 'right' }); y += 5; });
-  y += 6; neg(0); doc.text('La Direcció Facultativa:', MX + 4, y); y += 5; const l = doc.splitTextToSize(`CERTIFICA que l'import de les obres executades ascendeix a la quantitat de ${pdfT(x.lletra)}${x.isp ? '' : ' (IVA inclòs)'}`, 175); doc.text(l, MX + 4, y); y += 5 * l.length + 6;
+  [['Total certificat abans IVA', x.t.mes, 1], [x.isp ? 'IVA (inversió del subjecte passiu)' : x.ex ? 'IVA (exempta)' : `IVA ${x.d.iva}`, x.t.iva, 0], ['Total a facturar' + (x.isp || x.ex ? '' : ' IVA inclòs'), x.t.total, 1]].forEach(([l, v, b], i) => { if (i === 2) y += 3; neg(b); doc.text(l, 140, y, { align: 'right' }); doc.text(eur(v), 170, y, { align: 'right' }); y += 5; });
+  y += 6; neg(0); doc.text('La Direcció Facultativa:', MX + 4, y); y += 5; const l = doc.splitTextToSize(`CERTIFICA que l'import de les obres executades ascendeix a la quantitat de ${pdfT(x.lletra)}${x.isp || x.ex ? '' : ' (IVA inclòs)'}`, 175); doc.text(l, MX + 4, y); y += 5 * l.length + 6;
   doc.text(pdfT(x.signa), MX + 4, y); y += 14; neg(1); doc.text('EL CLIENT', 55, y, { align: 'center' }); doc.text('EL CONTRACTISTA', 150, y, { align: 'center' }); neg(0); doc.text(pdfT(x.client), 55, y + 5, { align: 'center', maxWidth: 75 }); doc.text(pdfT(x.c.nom || ''), 150, y + 5, { align: 'center', maxWidth: 80 });
   const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); neg(0); doc.setFontSize(7).setTextColor(110).text(`${i} / ${n}`, W - MX, 290, { align: 'right' }); doc.setTextColor(0); }
   return { blob: doc.output('blob'), nom: x.nom + '.pdf', pag: n };
@@ -234,10 +234,10 @@ async function certXls() {
   };
   taula('partides', '', 'TOTAL'); taula('modificats', 'PREUS CONTRADICTORIS', 'TOTAL SOBRE PREUS CONTRADICTORIS');
   const r0 = A.length + 1, b = (l, v, f) => A.push(['', '', '', '', '', '', '', '', '', l, num(v, E, f)]);
-  b('ACUMULAT ACTUAL', x.t.origen, Object.values(tots).map((r) => 'K' + r).join('+')); b('ACUMULAT ANTERIOR', x.t.ant); b('CERTIFICACIÓ MENSUAL', x.t.mes, `K${r0}-K${r0 + 1}`); b(x.isp ? 'IVA (ISP)' : `IVA ${x.d.iva}`, x.t.iva, `ROUND(K${r0 + 2}*${x.t.pct}/100,2)`); b('A FACTURAR', x.t.total, `K${r0 + 2}+K${r0 + 3}`);
+  b('ACUMULAT ACTUAL', x.t.origen, Object.values(tots).map((r) => 'K' + r).join('+')); b('ACUMULAT ANTERIOR', x.t.ant); b('CERTIFICACIÓ MENSUAL', x.t.mes, `K${r0}-K${r0 + 1}`); b(x.isp ? 'IVA (ISP)' : x.ex ? 'IVA (exempta)' : `IVA ${x.d.iva}`, x.t.iva, `ROUND(K${r0 + 2}*${x.t.pct}/100,2)`); b('A FACTURAR', x.t.total, `K${r0 + 2}+K${r0 + 3}`);
   S2.push(['CERTIFICACIÓ D\'OBRA'], [], ['Núm. de certificació', x.d.num], ['Període', x.per], ['Definició de l\'obra', x.titol], ['Client', x.client], [x.rol, x.c.nom || ''], ['NIF', x.c.nif || ''], [], ['Import pressupost adjudicació abans IVA', num(x.e.contracte, E)], ['Import treballs complementaris acceptats', num(x.e.modAp, E)], ['TOTAL', num(x.total, E, 'B10+B11')], [], ['', 'CERTIFICACIÓ MENSUAL', 'TOTAL A ORIGEN', '% CERTIFICAT', 'PENDENT']);
   x.hist.forEach((h) => { const r = S2.length + 1; S2.push([`CERTIFICACIÓ ${h.num}`, num(h.m, E, r === 15 ? `C${r}` : `C${r}-C${r - 1}`), num(h.o, E), num(x.total ? h.o / x.total : 0, P, `IF($B$12=0,0,C${r}/$B$12)`), num(x.total - h.o, E, `$B$12-C${r}`)]); });
-  S2.push([], ['Total certificat abans IVA', num(x.t.mes, E)], [x.isp ? 'IVA (inversió del subjecte passiu)' : `IVA ${x.d.iva}`, num(x.t.iva, E)], ['Total a facturar', num(x.t.total, E)], [], [`CERTIFICA que l'import de les obres executades ascendeix a la quantitat de ${x.lletra}${x.isp ? '' : ' (IVA inclòs)'}`], [x.signa]);
+  S2.push([], ['Total certificat abans IVA', num(x.t.mes, E)], [x.isp ? 'IVA (inversió del subjecte passiu)' : x.ex ? 'IVA (exempta)' : `IVA ${x.d.iva}`, num(x.t.iva, E)], ['Total a facturar', num(x.t.total, E)], [], [`CERTIFICA que l'import de les obres executades ascendeix a la quantitat de ${x.lletra}${x.isp || x.ex ? '' : ' (IVA inclòs)'}`], [x.signa]);
   const wb = X.utils.book_new(), w1 = X.utils.aoa_to_sheet(A), w2 = X.utils.aoa_to_sheet(S2);
   w1['!cols'] = [8, 12, 60, 6, 13, 12, 12, 12, 12, 22, 15].map((wch) => ({ wch })); w2['!cols'] = [42, 24, 20, 14, 18].map((wch) => ({ wch }));
   X.utils.book_append_sheet(wb, w1, 'Relació'); X.utils.book_append_sheet(wb, w2, 'Certificat');
