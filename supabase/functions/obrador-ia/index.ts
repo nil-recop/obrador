@@ -13,17 +13,18 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.20.0';
 
 const MODEL = 'claude-opus-5-5';
 const MAX_DOC_MB = 24;
+const ROLS_IA = ['edicio', 'admin', 'gerent', 'cap_obra', 'encarregat'];
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-obrador-empresa',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 const json = (cos: unknown, status = 200) => new Response(JSON.stringify(cos), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
 /* ---------- Qui crida ---------- */
 // Un sol lloc per comprovar el membre: si canvia l'accés (multiempresa), només cal tocar aquesta funció.
-async function membre(token: string, apikey: string): Promise<{ id: string; rol: string; empresa?: string } | null> {
+async function membre(token: string, apikey: string, empresa?: string): Promise<{ id: string; rol: string; empresa?: string } | null> {
   const URL_ = Deno.env.get('SUPABASE_URL')!, KEY = apikey || Deno.env.get('SUPABASE_ANON_KEY')!;
   const h = { apikey: KEY, Authorization: 'Bearer ' + token };
   const u = await fetch(URL_ + '/auth/v1/user', { headers: h });
@@ -31,8 +32,10 @@ async function membre(token: string, apikey: string): Promise<{ id: string; rol:
   const { id } = await u.json();
   const r = await fetch(`${URL_}/rest/v1/obrador_membres?select=*&user_id=eq.${encodeURIComponent(id)}`, { headers: h });
   if (!r.ok) return null;
-  const [m] = await r.json();
-  return m ? { id, rol: m.rol, empresa: m.empresa_id ?? m.empresa ?? undefined } : null;
+  // Amb multiempresa, una persona pot tenir una fila per empresa: s'agafa la de l'empresa activa de la web.
+  const files: any[] = await r.json();
+  const m = (empresa && files.find((x) => x.empresa_id === empresa)) || (files.length === 1 || !empresa ? files[0] : null);
+  return m ? { id, rol: m.rol, empresa: m.empresa_id ?? undefined } : null;
 }
 
 /* ---------- Esquemes (sortida estructurada) ---------- */
@@ -200,9 +203,10 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ ok: false, error: 'Només POST.' }, 405);
   if (!Deno.env.get('ANTHROPIC_API_KEY')) return json({ ok: false, error: 'Falta la clau de Claude al servidor (secret ANTHROPIC_API_KEY).', codi: 'sense_clau' }, 503);
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
-  const m = token ? await membre(token, req.headers.get('apikey') || '').catch(() => null) : null;
+  const m = token ? await membre(token, req.headers.get('apikey') || '', req.headers.get('x-obrador-empresa') || undefined).catch(() => null) : null;
   if (!m) return json({ ok: false, error: 'Cal haver entrat a l\'Obrador.' }, 401);
-  if (!['edicio', 'admin'].includes(m.rol)) return json({ ok: false, error: 'El teu rol és de només lectura.' }, 403);
+  // Rols actuals (edicio, admin) i els de multiempresa (gerent, cap_obra, encarregat). «lectura» no pot fer servir la IA.
+  if (!ROLS_IA.includes(m.rol)) return json({ ok: false, error: 'El teu rol és de només lectura.' }, 403);
   let cos: any; try { cos = await req.json(); } catch { return json({ ok: false, error: 'Petició mal formada.' }, 400); }
   const t = TASQUES[cos && cos.tasca];
   if (!t) return json({ ok: false, error: 'Tasca desconeguda.' }, 400);

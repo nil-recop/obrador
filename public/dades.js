@@ -113,7 +113,7 @@
   };
   window.ObradorBaixa = async (id) => (await api(`/storage/v1/object/authenticated/${BUCKET}/${encodeURIComponent(id)}`)).blob();
   // Funcions de servidor (Supabase Edge Functions), p. ex. «obrador-ia». Torna la resposta tal com arriba.
-  window.ObradorFuncio = async (nom, cos) => fetch(URL_ + '/functions/v1/' + encodeURIComponent(nom), { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' }, body: JSON.stringify(cos) });
+  window.ObradorFuncio = async (nom, cos) => fetch(URL_ + '/functions/v1/' + encodeURIComponent(nom), { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json', ...(window.Obrador && window.Obrador.empresa ? { 'x-obrador-empresa': window.Obrador.empresa } : {}) }, body: JSON.stringify(cos) });
   window.ObradorBlob = (id) => (signats[id] && signats[id].u) || '#documents';
   window.ObradorSigna = async (ids) => {
     const falten = ids.filter((i) => !signats[i] || signats[i].t < Date.now() - 1800000);
