@@ -33,7 +33,7 @@ Els treballadors i encarregats no tenen compte: cadascú té una fitxa a *Person
 
 ### Pas a multiempresa (una sola vegada)
 
-1. Executeu `sql/04_multiempresa.sql`. No esborra res: les dades actuals passen a la primera empresa (la de RECOPAPP), `admin` passa a `gerent` i `edicio` a `cap_obra`, i els administradors actuals passen a administrar la plataforma.
+1. Executeu `sql/05_multiempresa.sql`. No esborra res: les dades actuals passen a la primera empresa (la de RECOPAPP), `admin` passa a `gerent` i `edicio` a `cap_obra`, i els administradors actuals passen a administrar la plataforma.
 2. Desplegueu `supabase/functions/obrador-admin` amb `verify_jwt = false` (la funció comprova la sessió ella mateixa).
 3. Publiqueu la web nova al mateix temps (la versió antiga no envia l'empresa).
 4. Domini propi: a Netlify, *Domain management* → afegiu el domini (p. ex. `app.elvostredomini.cat`) i creeu el registre CNAME que indica. A Supabase → *Authentication* → *URL Configuration*, poseu-lo com a *Site URL* i a *Redirect URLs*.
