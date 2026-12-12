@@ -53,6 +53,19 @@ posa('emeses', 'e1', { num: 'FE-1', obraId: 'o2', data: dia(-40), venciment: dia
 posa('emeses', 'e2', { num: 'FE-2', obraId: 'o2', data: dia(-5), venciment: dia(25), estat: 'Emesa', iva: '21%', linies: [{ q: 1, p: 20000 }] });
 posa('factures', 'r8', { num: 'R8', sentit: 'Rebuda', obraId: 'o2', base: 5000, iva: '21%', data: dia(-20), tercer: 'Paletes Prova SL' });
 posa('parts', 'q9', { data: dia(-10), obraId: 'o2', treballador: 'A', hores: 8, preuHora: 25 });
+// Façanes: rendiments i preus (dades inventades)
+posa('obres', 'o9', { codi: '10009', nom: 'Façana de prova', estat: 'En execució', inici: '2026-09-01' });
+posa('personal', 'rp-8', { nom: 'Oficial Primer', categoria: 'Oficial 1a', vinculacio: 'Plantilla', costHora: 24, estat: 'Actiu' });
+posa('personal', 'rp-9', { nom: 'Oficial Segon', categoria: 'Oficial 2a', vinculacio: 'Plantilla', costHora: 21, estat: 'Actiu' });
+posa('partides', 'fa1', { obraId: 'o9', codi: 'REP.01', capitol: 'Repicat i neteja', descripcio: 'Repicat de revestiment de façana', unitat: 'm²', amidament: 400, preuVenda: 14, costUnit: 7, executat: 300, prod: { '2026-09': 120, '2026-10': 300 } });
+posa('partides', 'fa2', { obraId: 'o9', codi: 'EST.01', capitol: 'Estucat i acabats', descripcio: 'Estuc de calç en dues capes', unitat: 'm²', amidament: 400, preuVenda: 32, costUnit: 18, executat: 60, prod: { '2026-10': 60 } });
+posa('partides', 'fa3', { obraId: 'o2', codi: '9', descripcio: 'Estucat a la calç façana posterior', unitat: 'm²', amidament: 200, preuVenda: 29, costUnit: 17 });
+const pt = (id, data, pid, h, pers, nom, ofici, pr) => posa('parts', id, { data, obraId: 'o9', personaId: pers, treballador: nom, ofici, hores: h, preuHora: pr, imputacions: [{ tp: 'p', v: pid, import: h * pr }] });
+pt('fp1', '2026-09-10', 'fa1', 20, 'rp-8', 'Oficial Primer', 'Oficial 1a', 24);
+pt('fp2', '2026-09-11', 'fa1', 20, 'rp-9', 'Oficial Segon', 'Oficial 2a', 21);
+pt('fp3', '2026-10-05', 'fa1', 40, 'rp-8', 'Oficial Primer', 'Oficial 1a', 24);
+pt('fp4', '2026-10-20', 'fa2', 30, 'rp-8', 'Oficial Primer', 'Oficial 1a', 24);
+pt('fp5', '2026-11-03', 'fa2', 16, 'rp-9', 'Oficial Segon', 'Oficial 2a', 21);
 window.FILES = files; window.CRIDES = []; window.PUJATS = {}; window.ROL = 'edicio';
 const js = (d, s = 200) => new Response(JSON.stringify(d), { status: s });
 const tk = () => 'x.' + btoa(JSON.stringify({ sub: uid })) + '.y';

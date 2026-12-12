@@ -25,6 +25,10 @@ Els treballadors i encarregats no tenen compte: cadascú té una fitxa a *Person
 6. Executeu `sql/03_personal.sql` i després `sql/02_automatic.sql`, i desactiveu la tasca programada de Claude.
 7. Publiqueu la carpeta `public/`. Netlify llegeix `netlify.toml`.
 
+## Façanes
+
+*Estudis → Façanes*: rendiments reals per tipus de feina i per oficial (m²/h, a partir de les hores dels parts imputades a cada partida i de la producció mensual), biblioteca de preus unitaris de totes les obres (venda, cost previst, cost real i subcontracta adjudicada) i plantilles de partides (repicat, fons, estucat…) per crear les partides d'una obra des de la pestanya *Partides*.
+
 ## Proves
 
 `python -m http.server 8765 --bind 127.0.0.1` i obriu `http://localhost:8765/proves/` i `proves/lectura.html` (lectura de documents i d'Excel). Per veure la web amb dades inventades, obriu `proves/app.html`.
