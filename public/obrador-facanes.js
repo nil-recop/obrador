@@ -1,8 +1,8 @@
 /* Façanes: plantilles de partides (repicat, fons, estucat…), rendiments reals per oficial en m²/h i biblioteca de preus unitaris
    sortida de l'historial de l'empresa. Les plantilles es desen a config/facanes; a cada partida, el camp «plantilla» (nom de la plantilla)
    la classifica. Sense aquest camp, es reconeix per paraules clau de la descripció.
-   Hores per partida: les imputacions dels parts (si una línia porta «hores», es fan servir; si no, hores × import imputat ÷ cost del part)
-   o bé partidaId al part. Només compten les hores directes (no les dels tècnics).
+   Hores per partida: amb obrador-mobra.js, les del mapa d'imputacions (manuals i automàtiques pels centres de cost de RèCOP); si no,
+   les imputacions dels parts (si una línia porta «hores», es fan servir; si no, hores × import imputat ÷ cost del part) o bé partidaId al part. Només compten les hores directes (no les dels tècnics).
    Execució: la producció mensual de la partida (prod: mes → acumulat). Les hores van al tram de producció següent; les posteriors
    a l'última producció entrada queden «pendents de mesurar» i no compten per al rendiment.
    Si hi treballen diversos oficials, el que s'executa en un tram es reparteix segons les hores de cadascun. */
@@ -38,9 +38,14 @@ const fmtR = (v) => (v == null || !isFinite(v) ? '—' : fmtN(v, 2));
 /* ---------- Hores directes per partida i persona ---------- */
 let FAH = { k: null, m: null };
 function faHores() {
-  const k = [S.parts, S.partides, S.modificats, S.personal];
+  const mo = typeof horesA === 'function', k = [S.parts, S.partides, S.modificats, S.personal, mo ? impMapa() : null];
   if (FAH.k && k.every((x, i) => x === FAH.k[i])) return FAH.m;
   const m = new Map(), afg = (pid, p, h) => { if (!(h > 0)) return; const a = m.get(pid) || []; a.push({ p, h, mes: String(p.data || '').slice(0, 7) }); m.set(pid, a); };
+  if (mo) { // Mà d'obra de RèCOP (obrador-mobra.js): el mapa d'imputacions ja porta les hores, manuals i automàtiques per centre de cost
+    impMapa().forEach((a, pid) => a.forEach((x) => { if (x.mk === 'parts' && (typeof natPart !== 'function' || natPart(x.f) === 'Directe')) afg(pid, x.f, +x.h || 0); }));
+    S.parts.forEach((p) => { if (p.partidaId && !(p.imputacions || []).length && !(typeof moAuto === 'function' && moAuto(p).length) && natPart(p) === 'Directe') afg(p.partidaId, p, +p.hores || 0); });
+    FAH = { k, m }; return m;
+  }
   S.parts.forEach((p) => {
     if (typeof natPart === 'function' && natPart(p) !== 'Directe') return;
     const hs = +p.hores || 0; if (!hs) return;
@@ -226,7 +231,7 @@ openForm = function (mk, id, def) {
     const p = S[mk].find((x) => x.id === id), b = $('#drawerHost .body'); if (!p || !b) return;
     const t = faTipus(p), r = faPartida(p); if (!r.hTot && !t) return;
     const u = esc(p.unitat || 'ud'), rr = faRend(r.q, r.h);
-    b.insertAdjacentHTML('beforeend', `<div><b>Rendiment</b><div class="small" style="margin:2px 0 6px">${t ? `Tipus de feina: <b>${esc(t.nom)}</b>${p.plantilla ? '' : ' (per la descripció)'} · ` : ''}${r.hTot ? `${fmtN(r.hTot, 1)} h directes imputades · rendiment real <b>${fmtR(rr)} ${u}/h</b>${r.pend ? ` · ${fmtN(r.pend, 1)} h pendents de mesurar` : ''}` : 'Encara no hi ha hores imputades.'}${t && +t.rend ? ` · previst ${fmtR(+t.rend)} ${u}/h` : ''}</div></div>`);
+    b.insertAdjacentHTML('beforeend', `<div><b>Rendiment</b><div class="small" style="margin:2px 0 6px">${t ? `Tipus de feina: <b>${esc(t.nom)}</b>${p.plantilla ? '' : ' (per la descripció)'} · ` : ''}${r.hTot ? `${fmtN(r.hTot, 1)} h directes imputades · rendiment real <b>${fmtR(rr)} ${u}/h</b>${r.pend ? ` · ${fmtN(r.pend, 1)} h pendents de mesurar` : ''}` : 'Encara no hi ha hores imputades.'}${+p.horesUnit > 0 ? ` · pressupost ${fmtR(1 / +p.horesUnit)} ${u}/h` : t && +t.rend ? ` · previst ${fmtR(+t.rend)} ${u}/h` : ''}</div></div>`);
   }
 };
 
