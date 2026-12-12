@@ -239,11 +239,13 @@ async function plecIA() {
   const m = $('#plec-msg'), fm = $('#frm'), docs = {};
   for (const k of ['plecPcap', 'plecPpt']) if (PL_LLEGITS[k]) docs[PL_TIPUS[k].toLowerCase()] = await ObradorIA.fitxerB64(PL_LLEGITS[k].b);
   m.textContent = 'La IA està llegint els plecs, pot trigar un minut…';
+  let r;
   try {
-    const r = await ObradorIA.crida('dades-obra', { ...docs, camps: PL_ORDRE.filter((k) => k !== 'client') });
+    r = await ObradorIA.crida('dades-obra', { ...docs, camps: PL_ORDRE.filter((k) => k !== 'client') });
     if (!fm.isConnected) return; PL_IA = (r && r.camps) || {};
-  } catch (e) { if (fm.isConnected) { PL_IA = null; plecOmple(); m.insertAdjacentHTML('afterbegin', '<div style="color:var(--bad)">No s\'ha pogut llegir amb IA. Es mantenen les dades llegides abans.</div>'); } return; }
+  } catch (e) { if (fm.isConnected) { PL_IA = null; plecOmple(); m.insertAdjacentHTML('afterbegin', `<div style="color:var(--bad)">${esc((e && e.msg) || 'No s\'ha pogut llegir amb IA.')} Es mantenen les dades llegides abans.</div>`); } return; }
   plecOmple();
+  if (r && Array.isArray(r.dubtes) && r.dubtes.length) m.insertAdjacentHTML('beforeend', `<ul class="lot-av">${r.dubtes.map((d) => `<li>${esc(String(d))}</li>`).join('')}</ul>`);
 }
 const PL_POSATS = new Map(); // camps omplerts des dels plecs en aquest formulari
 function plecOmple() {
