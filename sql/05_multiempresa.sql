@@ -1,6 +1,6 @@
 -- Obrador multiempresa: cada empresa només veu les seves dades; rols gerent, cap d'obra, encarregat i lectura;
 -- historial de canvis (paperera), còpia diària de cada empresa, baixa d'empresa i acceptació de condicions.
--- Requereix 01 i 03 (i, si s'ha fet servir, 04_centres_cost: aquí se'n torna a crear la recollida lligada a l'empresa). No esborra cap dada: les dades actuals passen a ser de la primera empresa (la que té RECOPAPP).
+-- Requereix 01 i 03. No toca la connexió de centres de cost de RèCOP (és a 06_centres_cost.sql, en espera). No esborra cap dada: les dades actuals passen a ser de la primera empresa (la que té RECOPAPP).
 -- Rols antics: admin → gerent, edicio → cap_obra, lectura → lectura.
 begin;
 
@@ -386,46 +386,13 @@ begin
   return jsonb_build_object('nous', n, 'corregits', c, 'enllacats', e);
 end $$;
 
--- Centres de cost de RèCOP (04_centres_cost.sql), només per a l'empresa de RECOPAPP.
-create or replace function obrador_privat.recull_centres() returns jsonb language plpgsql security invoker set search_path = '' as $$
-declare n int := 0; m int := 0; v_e uuid := obrador_privat.empresa_recop();
-begin
-  if v_e is null then return jsonb_build_object('sense_empresa', true); end if;
-  if not pg_try_advisory_xact_lock(7326473) then return jsonb_build_object('ocupat', true); end if;
-  update public.obrador_docs d set dades = d.dades || jsonb_build_object('recopCentres', x.cc)
-  from (
-    select left(o.name, 5) codi, coalesce((
-      select jsonb_agg(jsonb_build_object('id', e->>'id', 'nom', coalesce(e->>'name', '')) order by t.ord)
-      from jsonb_array_elements(case when jsonb_typeof(o.cost_centers) = 'array' then o.cost_centers else '[]'::jsonb end) with ordinality t(e, ord)
-      where coalesce(e->>'id', '') <> ''), '[]'::jsonb) cc
-    from public.obres o where o.name ~ '^[0-9]{5} ') x
-  where d.empresa_id = v_e and d.coleccio = 'obres' and d.dades->>'codi' = x.codi and d.dades->'recopCentres' is distinct from x.cc;
-  get diagnostics n = row_count;
-  with cc as (
-    select f.id::text rid, jsonb_agg(jsonb_build_object('id', x.ccid, 'nom', x.nom) order by x.nom, x.ccid) centres
-    from public.fitxatges f
-    join lateral (
-      select distinct a.cost_center_id::text ccid, coalesce((
-        select e->>'name' from public.obres o, jsonb_array_elements(case when jsonb_typeof(o.cost_centers) = 'array' then o.cost_centers else '[]'::jsonb end) e
-        where o.id = a.obra_id and e->>'id' = a.cost_center_id::text limit 1), '') nom
-      from public.assignacions_cc a
-      where a.date = f.date and a.obra_id = f.obra_id and f.worker_id = any(a.worker_ids) and a.cost_center_id is not null) x on true
-    where not f.baixa
-    group by f.id)
-  update public.obrador_docs d set dades = case when c.centres is null then d.dades - 'recopCentres' else d.dades || jsonb_build_object('recopCentres', c.centres) end
-  from (select p.id, cc.centres from public.obrador_docs p left join cc on cc.rid = p.dades->>'recopId' where p.empresa_id = v_e and p.coleccio = 'parts' and p.dades ? 'recopId') c
-  where d.empresa_id = v_e and d.coleccio = 'parts' and d.id = c.id and d.dades->'recopCentres' is distinct from c.centres;
-  get diagnostics m = row_count;
-  return jsonb_build_object('obres', n, 'parts', m);
-end $$;
 create or replace function obrador_privat.recull() returns jsonb language plpgsql security invoker set search_path = '' as $$
-declare a jsonb; b jsonb; c jsonb;
+declare a jsonb; b jsonb;
 begin
   a := obrador_privat.recull_parts();
   b := obrador_privat.recull_personal();
-  c := obrador_privat.recull_centres();
-  return jsonb_build_object('parts', a, 'personal', b, 'centres', c);
+  return jsonb_build_object('parts', a, 'personal', b);
 end $$;
 revoke all on function obrador_privat.recull_parts(), obrador_privat.recull_personal(), obrador_privat.fes_copies(),
-  obrador_privat.posa_empresa(), obrador_privat.empresa_fixa(), obrador_privat.recull_centres(), obrador_privat.recull() from public, anon, authenticated;
+  obrador_privat.posa_empresa(), obrador_privat.empresa_fixa(), obrador_privat.recull() from public, anon, authenticated;
 commit;

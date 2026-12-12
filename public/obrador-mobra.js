@@ -16,9 +16,12 @@ function centresObra(oid) {
   S.parts.filter((p) => p.obraId === oid).forEach((p) => (p.recopCentres || []).forEach((c) => { if (!m.has(c.id) || !m.get(c.id).nom) m.set(c.id, c); }));
   return [...m.values()];
 }
+/* Connexió de centres de cost amb RèCOP: en espera fins que config.js tingui recopCentres:true (i s'hagi executat sql/06_centres_cost.sql).
+   Mentrestant no es mostra la pestanya ni la columna, i els parts només s'imputen a mà. */
+const MO_ON = !!(window.OBRADOR_CONFIG || {}).recopCentres;
 /* Línies automàtiques d'un part: [{tp, v, import, hores, auto, centre}] */
 function moAuto(p) {
-  if ((p.imputacions || []).length || !p.obraId || natPart(p) === 'Indirecte') return [];
+  if (!MO_ON || (p.imputacions || []).length || !p.obraId || natPart(p) === 'Indirecte') return [];
   const map = (obra(p.obraId) || {}).centresImp || {}, cs = (p.recopCentres || []).length ? p.recopCentres.map((c) => c.id) : [SENSE_CC];
   const cost = costPart(p), h = +p.hores || 0, n = cs.length;
   return cs.map((c, i) => ({ c, d: map[c] })).filter((x) => x.d && x.d.v).map((x) => ({ tp: x.d.tp || 'p', v: x.d.v, import: r2(cost / n), hores: h / n, auto: true, centre: x.c }));
@@ -104,7 +107,7 @@ function moHtml(oid) {
 const _listMO = listHtml;
 listHtml = function (mk, fo) { return mk === 'mobra' ? moHtml(fo) : _listMO(mk, fo); };
 const _obraMO = obraHtml;
-obraHtml = function (id) { return _obraMO(id).replace(/(<button role="tab"[^>]*data-v="parts">Parts<\/button>)/, `$1<button role="tab" aria-selected="${V.obraTab === 'mobra'}" class="${V.obraTab === 'mobra' ? 'on' : ''}" data-act="otab" data-v="mobra">Mà d'obra</button>`); };
+obraHtml = function (id) { return !MO_ON ? _obraMO(id) : _obraMO(id).replace(/(<button role="tab"[^>]*data-v="parts">Parts<\/button>)/, `$1<button role="tab" aria-selected="${V.obraTab === 'mobra'}" class="${V.obraTab === 'mobra' ? 'on' : ''}" data-act="otab" data-v="mobra">Mà d'obra</button>`); };
 
 document.addEventListener('change', (e) => {
   const t = e.target; if (!t.dataset || !t.dataset.mo) return;
@@ -152,10 +155,10 @@ function moProposa(oid) {
 const _openMO = openForm;
 openForm = function (mk, id, def) {
   _openMO(mk, id, def);
-  if (mk !== 'parts' || !id) return;
+  if (!MO_ON || mk !== 'parts' || !id) return;
   const p = S.parts.find((x) => x.id === id), box = $('#imp-box'); if (!p || !box) return;
   const cs = (p.recopCentres || []).map(ccNom), au = moAuto(p);
   const txt = (p.imputacions || []).length ? '' : au.length ? `Sense imputació a mà, aquest part s'imputa sol pel centre de cost (${esc(cs.join(', ') || 'sense centre')}): ${au.map((r) => { const l = impDesti(p.obraId, r); return l.length === 1 ? esc(impEtq({ p: l[0] })) : `${l.length} partides de «${esc(r.v)}»`; }).join(' · ')}. Si hi poses línies, manen les teves.` : cs.length ? `Centre de cost a RèCOP: ${esc(cs.join(', '))}. Encara no està enllaçat amb cap partida: fes-ho a la pestanya «Mà d'obra» de l'obra.` : '';
   if (txt) box.insertAdjacentHTML('afterbegin', `<div class="small" style="margin-bottom:6px;padding:6px 8px;border-left:3px solid var(--info);background:var(--sunk)">${txt}</div>`);
 };
-M.parts.cols.splice(M.parts.cols.length - 1, 0, { l: 'Centre de cost', f: (o) => ((o.recopCentres || []).length ? esc(o.recopCentres.map(ccNom).join(', ')) : '<span class="muted">—</span>') });
+if (MO_ON) M.parts.cols.splice(M.parts.cols.length - 1, 0, { l: 'Centre de cost', f: (o) => ((o.recopCentres || []).length ? esc(o.recopCentres.map(ccNom).join(', ')) : '<span class="muted">—</span>') });

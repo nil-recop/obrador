@@ -28,7 +28,7 @@ Els treballadors i encarregats no tenen compte: cadascú té una fitxa a *Person
    `insert into public.obrador_membres select id, 'Nom', 'admin' from auth.users where email = '...';`
 4. Ompliu `public/config.js` amb l'adreça i la clau **pública**.
 5. Importeu les dades de l'Obrador antic, **inclòs `registre/recopapp`**. Conserveu els identificadors.
-6. Executeu `sql/03_personal.sql`, `sql/04_centres_cost.sql` i després `sql/02_automatic.sql`, i desactiveu la tasca programada de Claude.
+6. Executeu `sql/03_personal.sql` i després `sql/02_automatic.sql`, i desactiveu la tasca programada de Claude.
 7. Publiqueu la carpeta `public/`. Netlify llegeix `netlify.toml`.
 
 ## Façanes
@@ -49,9 +49,11 @@ Els treballadors i encarregats no tenen compte: cadascú té una fitxa a *Person
 ## Pressupostos BC3 i hores per partida
 
 - *Partides → Importa Excel o BC3* llegeix arxius FIEBDC-3 (Presto, Arquímedes, TCQ…): capítols, amidaments, preus, text llarg i, de la descomposició, hores i cost de mà d'obra per unitat (`horesUnit`, `moUnit`, `matUnit`, `maqUnit`).
-- `sql/04_centres_cost.sql` copia de RèCOP els centres de cost de cada obra i els del treballador cada dia (`recopCentres`). A la pestanya *Mà d'obra* de l'obra s'enllaça cada centre amb una partida, un capítol o un industrial (`centresImp` de l'obra), i les hores fitxades passen a ser cost real de la partida. Una imputació feta a mà al part mana.
+- **En espera**: `sql/06_centres_cost.sql` (després del 05) copia de RèCOP els centres de cost de cada obra i els del treballador cada dia (`recopCentres`). A la pestanya *Mà d'obra* de l'obra s'enllaça cada centre amb una partida, un capítol o un industrial (`centresImp` de l'obra), i les hores fitxades passen a ser cost real de la partida. Una imputació feta a mà al part mana. La pestanya només apareix amb `recopCentres: true` a `config.js`.
 - Per a altres mòduls: `impEfectives('parts', part)` dona les línies d'imputació (manuals o automàtiques) amb `hores`; `horesA(partidaId)` dona les hores imputades a una partida.
 ## IA (Claude)
+
+**En espera** fins que hi hagi clau d'API: la web no carrega `obrador-ia.js` mentre `config.js` tingui `ia: false`, i la funció no està desplegada. Per activar-ho: desplegar la funció, posar el secret i canviar-ho a `ia: true`.
 
 La IA corre al servidor: funció `supabase/functions/obrador-ia` (Supabase Edge Functions). La clau de Claude **no** és mai a la web: es desa com a secret `ANTHROPIC_API_KEY` a Supabase → Edge Functions → Secrets. Només hi poden cridar els membres amb rol `gerent`, `cap_obra` o `encarregat` (o els antics `edicio`/`admin`); amb multiempresa, la web envia l'empresa activa a la capçalera `x-obrador-empresa`.
 
