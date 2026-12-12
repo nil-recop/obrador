@@ -74,6 +74,22 @@ posa('partides', 'f2', { obraId: 'o3', codi: '02.02', capitol: '02 Façana princ
 posa('partides', 'f3', { obraId: 'o3', codi: '02.03', capitol: '02 Façana principal', descripcio: 'Estucat a la calç', unitat: 'm²', amidament: 700, preuVenda: 32.1, costUnit: 24, executat: 100, horesUnit: 0.9, origen: 'BC3' });
 [['w1', 'cc-rep'], ['w2', 'cc-rep'], ['w3', 'cc-est'], ['w4', null]].forEach(([id, cc], i) => posa('parts', 'rc-' + id, { data: '2026-11-1' + i, obraId: 'o3', treballador: 'Oficial ' + id, ofici: 'Oficial 1a', hores: 8, preuHora: 25, dietes: 0, desplacament: 0, origen: 'RECOPAPP', recopId: id, ...(cc ? { recopCentres: [{ id: cc, nom: cc === 'cc-rep' ? 'Repicat' : 'Estucat' }] } : {}) }));
 posa('parts', 'rc-w5', { data: '2026-11-15', obraId: 'o3', treballador: 'Manobre', hores: 8, preuHora: 20, origen: 'RECOPAPP', recopId: 'w5', recopCentres: [{ id: 'cc-rep', nom: 'Repicat' }, { id: 'cc-est', nom: 'Estucat' }] });
+// ?equip: equip amb caps d'àrea, de grup, d'obra i de producció i obres repartides (&nom=… tria qui entra)
+window.NOM = new URLSearchParams(location.search).get('nom') || 'Prova Admin';
+if (new URLSearchParams(location.search).has('equip')) {
+  const P = { ar1: 'Marta Soler', ar2: 'Jordi Puig', gr1: 'Pere Vila', gr2: 'Laia Font', ob1: 'Joan Prova', ob2: 'Anna Roca', ob3: 'Xavi Mas', pr1: 'Núria Camps', pr2: 'Oriol Serra' };
+  window.EQUIP = [['Prova Admin', 'gerent'], [P.ar1, 'cap_area'], [P.ar2, 'cap_area'], [P.gr1, 'cap_grup'], [P.gr2, 'cap_grup'], [P.ob1, 'cap_obra'], [P.ob2, 'cap_obra'], [P.ob3, 'cap_obra'], [P.pr1, 'cap_produccio'], [P.pr2, 'cap_produccio'], ['Encarregat Prova', 'encarregat']].map(([nom, rol], i) => ({ user_id: 'u' + i, nom, rol }));
+  const ob = (id, codi, nom, estat, a, g, c, pr, x) => { const f = files.get('obres/' + id); const d = { codi, nom, estat, capArea: a, capGrup: g, cap: c, capProd: pr, ...(x || {}) }; if (f) Object.assign(f.dades, d); else posa('obres', id, d); };
+  ob('o1', '10001', 'Habitatges Can Ribes', 'En execució', P.ar1, P.gr1, P.ob1, P.pr1, { pressupost: 850000, client: 'Promocions Ribes SL' });
+  ob('o2', '10002', 'Escola Turó Blau', 'En execució', P.ar1, P.gr1, P.ob1, P.pr1);
+  ob('o3', '10003', 'Façana carrer Major 12', 'En execució', P.ar1, P.gr1, P.ob2, P.pr2);
+  ob('o9', '10009', 'Rehabilitació masia Can Pou', 'Preparació', P.ar1, P.gr2, P.ob3, P.pr2, { pressupost: 320000 });
+  ob('o4', '10004', 'Nau industrial Polígon Sud', 'En execució', P.ar2, P.gr2, P.ob2, P.pr1, { pressupost: 1200000 });
+  ob('o5', '10005', 'Urbanització plaça Nova', 'Aturada', P.ar2, P.gr2, P.ob3, '', { pressupost: 410000 });
+  ob('o6', '9981', 'CAP Sant Jordi', 'Tancada', P.ar1, P.gr1, P.ob1, P.pr1, { pressupost: 990000, fi: '2026-06-30' });
+  ob('o7', '9990', 'Biblioteca municipal', 'Recepció provisional', P.ar2, P.gr2, P.ob2, '', { pressupost: 640000, fi: '2026-10-15' });
+  posa('oportunitats', 'pv1', { nom: 'Reforma integral pis Eixample', modalitat: 'Pressupost privat', client: 'Família Ferrer', contacte: 'Montse Ferrer', telefon: '600 000 000', estat: 'En estudi', import: 78000, presentacio: dia(6), visita: dia(-3), validesa: dia(36), tipus: 'Rehabilitació' });
+}
 window.FILES = files; window.CRIDES = []; window.PUJATS = {}; window.ROL = new URLSearchParams(location.search).get('rol') || 'gerent'; window.SUPER = true; window.ACCEPTAT = new URLSearchParams(location.search).has('nou') ? null : '2026-01-01';
 window.EMPRESES = [{ id: 'e1', nom: 'Empresa de Prova SL' }].concat(new URLSearchParams(location.search).has('dues') ? [{ id: 'e2', nom: 'Segona SL' }] : []);
 // IA: comparatiu amb dues ofertes en PDF i respostes simulades del servidor «obrador-ia» (window.IA_RESP[tasca])
@@ -94,7 +110,8 @@ window.fetch = async (u, o = {}) => {
   window.CRIDES.push(m + ' ' + p);
   if (p === '/auth/v1/token') return b.refresh_token || b.password === 'prova-12345' ? js({ access_token: tk(), refresh_token: 'r', expires_in: 3600 }) : js({ msg: 'no' }, 400);
   if (p.startsWith('/auth/')) return js({});
-  if (p.endsWith('obrador_membres')) return js(window.EMPRESES.map((e) => ({ user_id: uid, empresa_id: e.id, nom: 'Prova Admin', rol: window.ROL, correu: 'a@prova.test', alta: '2026-01-01', acceptat: window.ACCEPTAT, obrador_empreses: { id: e.id, nom: e.nom, estat: 'activa', baixa_sol: null } })).filter((x, i) => !g('empresa_id') || i === 0));
+  if (p.endsWith('obrador_membres') && window.EQUIP && g('empresa_id') && !String(g('select')).includes('acceptat')) return js(window.EQUIP);
+  if (p.endsWith('obrador_membres')) return js(window.EMPRESES.map((e) => ({ user_id: uid, empresa_id: e.id, nom: window.NOM, rol: window.ROL, correu: 'a@prova.test', alta: '2026-01-01', acceptat: window.ACCEPTAT, obrador_empreses: { id: e.id, nom: e.nom, estat: 'activa', baixa_sol: null } })).filter((x, i) => !g('empresa_id') || i === 0));
   if (p === '/rest/v1/rpc/obrador_jo') return js({ super: window.SUPER });
   if (p === '/rest/v1/rpc/obrador_accepta') { window.ACCEPTAT = '2026-12-12'; return new Response(null, { status: 204 }); }
   if (p === '/rest/v1/rpc/obrador_copies') return js([{ dia: '2026-12-11', docs: files.size, mida: 40960 }]);

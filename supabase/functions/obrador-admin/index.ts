@@ -16,7 +16,7 @@ const CORS = {
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 class Err extends Error { constructor(public status: number, msg: string) { super(msg); } }
 
-const ROLS = ['gerent', 'cap_obra', 'encarregat', 'lectura'];
+const ROLS = ['gerent', 'cap_area', 'cap_grup', 'cap_obra', 'cap_produccio', 'encarregat', 'lectura'];
 const correuOk = (c: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) && c.length <= 200;
 const net = (s: unknown, n = 120) => String(s ?? '').trim().slice(0, n);
 

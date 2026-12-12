@@ -13,7 +13,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.20.0';
 
 const MODEL = 'claude-opus-5-5';
 const MAX_DOC_MB = 24;
-const ROLS_IA = ['edicio', 'admin', 'gerent', 'cap_obra', 'encarregat'];
+const ROLS_IA = ['edicio', 'admin', 'gerent', 'cap_area', 'cap_grup', 'cap_obra', 'cap_produccio', 'encarregat'];
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',

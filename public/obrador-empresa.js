@@ -41,7 +41,7 @@ const potRuta = (k) => {
   const r = rolMeu();
   if (k === 'plataforma') return !!(OB() && OB().super);
   if (k === 'usuaris' || k === 'dades') return r === 'gerent';
-  if (k === 'paperera') return r === 'gerent' || r === 'cap_obra';
+  if (k === 'paperera') return ['gerent', 'cap_area', 'cap_grup', 'cap_obra', 'cap_produccio'].includes(r);
   if (r === 'encarregat') return ENCARREGAT_VEU.has(k);
   return true;
 };

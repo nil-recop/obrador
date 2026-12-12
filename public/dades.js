@@ -3,7 +3,7 @@
   const CFG = window.OBRADOR_CONFIG || {}, URL_ = String(CFG.url || '').replace(/\/$/, ''), KEY = CFG.clauPublica || '';
   const MEM = 'obrador-sessio', MEM_EMP = 'obrador-empresa', BUCKET = 'obrador', INTERVAL = 15000;
   // EMP: empresa amb què es treballa. Totes les lectures i escriptures hi queden lligades (i la base de dades ho torna a comprovar).
-  let ses = null, renovant = null, perfil = null, membres = {}, EMP = null, meves = [], esSuper = false, files = new Map(), empremta = '', carregat = false, darrer = 0, carregant = null;
+  let ses = null, renovant = null, perfil = null, membres = {}, llista = [], EMP = null, meves = [], esSuper = false, files = new Map(), empremta = '', carregat = false, darrer = 0, carregant = null;
   const oients = [], signats = {};
   const err = (code, message) => Object.assign(new Error(message || code), { code });
   const guarda = (s) => { ses = s; try { s ? localStorage.setItem(MEM, JSON.stringify(s)) : localStorage.removeItem(MEM); } catch (e) {} };
@@ -139,7 +139,7 @@
   window.Obrador = {
     get empresa() { return EMP; }, get rol() { return perfil && perfil.rol; }, get perfil() { return perfil; },
     get empreses() { return meves.filter((x) => x.obrador_empreses.estat === 'activa').map((x) => ({ id: x.empresa_id, nom: x.obrador_empreses.nom, rol: x.rol, baixa: x.obrador_empreses.baixa_sol })); },
-    get super() { return esSuper; }, get files() { return [...files.values()]; },
+    get super() { return esSuper; }, get membres() { return llista.slice(); }, get files() { return [...files.values()]; },
     rpc, api, bucket: BUCKET, cami,
     async fn(accio, cos) {
       const r = await fetch(URL_ + '/functions/v1/obrador-admin', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ accio, empresa: EMP, ...(cos || {}) }) });
@@ -195,8 +195,8 @@
       if (!p) return triaEmpresa(actives);
       perfil = p; EMP = p.empresa_id;
       if (!perfil.acceptat) return accepta();
-      const tots = await (await api(`/rest/v1/obrador_membres?select=user_id,nom&empresa_id=eq.${EMP}`)).json();
-      tots.forEach((x) => { membres[x.user_id] = x.nom; });
+      const tots = await (await api(`/rest/v1/obrador_membres?select=user_id,nom,rol&empresa_id=eq.${EMP}`)).json();
+      tots.forEach((x) => { membres[x.user_id] = x.nom; }); llista = tots;
       const d = document.getElementById('acces'); if (d) d.remove();
       document.body.classList.remove('bloquejat');
       await boot(); await mira();
