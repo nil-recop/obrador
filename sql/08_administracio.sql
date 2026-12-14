@@ -46,7 +46,7 @@ revoke all on function obrador_privat.gestiona_usuaris(uuid) from public;
 grant execute on function obrador_privat.gestiona_usuaris(uuid) to authenticated, service_role;
 
 create or replace function public.obrador_canvia_rol(p_empresa uuid, p_user uuid, p_rol text) returns void language plpgsql security definer set search_path = '' as $$
-declare jo text := obrador_privat.rol_a(p_empresa), abans text;
+declare jo text := obrador_privat.rol_a(p_empresa); abans text;
 begin
   if not (obrador_privat.gestiona_usuaris(p_empresa) or jo = 'cap_area') then raise exception 'Sense permís per canviar rols' using errcode = '42501'; end if;
   if p_rol not in ('gerent', 'cap_area', 'cap_grup', 'cap_obra', 'cap_produccio', 'administratiu', 'rrhh', 'encarregat', 'lectura') then raise exception 'Rol no vàlid' using errcode = '22023'; end if;
@@ -58,7 +58,7 @@ begin
 end $$;
 
 create or replace function public.obrador_treu_membre(p_empresa uuid, p_user uuid) returns void language plpgsql security definer set search_path = '' as $$
-declare jo text := obrador_privat.rol_a(p_empresa), abans text;
+declare jo text := obrador_privat.rol_a(p_empresa); abans text;
 begin
   select rol into abans from public.obrador_membres where empresa_id = p_empresa and user_id = p_user;
   if p_user is distinct from auth.uid() then
