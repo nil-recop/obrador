@@ -25,7 +25,7 @@ const CO_IVA = ['21%', '10%', '4%', CO_ISP, 'Exempta'];
     { k: 'cobDia', l: 'Dies fixos de pagament del client', tp: 'text', ph: 'p. ex. 25 o 10, 25' },
     { k: 'cobNotes', l: 'Altres condicions de cobrament', tp: 'text', w: 1, ph: 'Pagaré a 90 dies des de la conformitat de la certificació' },
     { k: 'sepPag', l: 'Pagaments a subcontractes i proveïdors d\'aquesta obra', tp: 'sep' },
-    { k: 'pagIvaSub', l: 'IVA de les factures de subcontractes', tp: 'opc', o: [['', 'ISP (per defecte en obra)'], ...CO_IVA.filter((x) => x !== CO_ISP).map((x) => [x, x])] },
+    { k: 'pagIvaSub', l: 'IVA de les factures de subcontractes', tp: 'opc', o: [['', '21%'], ...CO_IVA.filter((x) => x !== '21%').map((x) => [x, x])] },
     { k: 'pagRetSub', l: 'Retenció de garantia als subcontractes (%)', tp: 'pct' },
     { k: 'pagForma', l: 'Forma de pagament', tp: 'opc', o: [['', '— Sense especificar —'], ...formes] },
     { k: 'pagDies', l: 'Termini de pagament (dies des de la factura)', tp: 'num', ph: 'General de Tresoreria' },
@@ -54,7 +54,7 @@ function condObra(oid) {
   return {
     o,
     cli: { iva: o.certIva || '21%', ret: coN(o.retGarantia), garMesos: coN(o.garMesos), forma: o.cobForma || '', dies: coN(o.cobDies), dia: o.cobDia || '', notes: o.cobNotes || '' },
-    sub: { iva: o.pagIvaSub || CO_ISP, ret: coN(o.pagRetSub), forma: o.pagForma || '', dies: coN(o.pagDies), dia: o.pagDia || '', notes: o.pagNotes || '' }
+    sub: { iva: o.pagIvaSub || '21%', ret: coN(o.pagRetSub), forma: o.pagForma || '', dies: coN(o.pagDies), dia: o.pagDia || '', notes: o.pagNotes || '' }
   };
 }
 /* Data + dies; si hi ha dies fixos de pagament (p. ex. «10, 25»), el primer d'aquests dies a partir d'aquella data */
@@ -117,14 +117,13 @@ function coPanel(id) {
   return `<section class="panel" style="margin-bottom:16px"><h2>Condicions de cobrament i pagament<span class="sp"></span>${CANWRITE ? `<button class="btn sm" data-act="edit" data-mk="obres" data-id="${esc(id)}">Canvia-les</button>` : ''}</h2>
   ${av.map((a) => `<div class="co-av">${esc(a)}</div>`).join('')}
   <div class="co-g"><div><b>Amb el client</b><dl class="meta">
-   ${dd('IVA', esc(coIvaTxt(x.cli.iva)) + (o.certIva ? '' : ' <span class="small">(per defecte)</span>'))}
+   ${dd('IVA', esc(coIvaTxt(x.cli.iva)))}
    ${dd('Retenció de garantia', esc(garTx))}
    ${dd('Cobrament', esc(coTermTxt(x.cli, 30)))}
    ${x.cli.notes ? dd('Altres', esc(x.cli.notes)) : ''}
   </dl><div class="co-nota">Una factura feta avui venç el ${fmtD(coVencCli(id, ex))}.</div></div>
   <div><b>Amb subcontractes i proveïdors</b><dl class="meta">
-   ${dd('IVA subcontractes', esc(coIvaTxt(x.sub.iva)) + (o.pagIvaSub ? '' : ' <span class="small">(per defecte)</span>'))}
-   ${dd('IVA materials', 'IVA 21% <span class="small">(es pot canviar a cada factura)</span>')}
+   ${dd('IVA subcontractes', esc(coIvaTxt(x.sub.iva)))}
    ${dd('Retenció de garantia', x.sub.ret != null ? coI(x.sub.ret) + '%' : '')}
    ${dd('Pagament', esc(coTermTxt(x.sub, dp)))}
    ${x.sub.notes ? dd('Altres', esc(x.sub.notes)) : ''}
