@@ -28,9 +28,29 @@ const ADM_ROLS = ['gerent', 'cap_area', 'administratiu', 'lectura'];
 const visObra = (oid) => { const o = oid && obra(oid); return o ? obraVisible(o) : supervisa() || esAdm() || rolAra() === 'lectura'; };
 const facRebudes = () => S.factures.filter((f) => f.sentit === 'Rebuda' && f.estat !== 'Esborrany');
 const senseProforma = (f) => f.sentit === 'Rebuda' && !f.proformaId;
-const potValidar = (f) => CANWRITE && f.valid === 'Pendent' && (supervisa() || (esCapObra() && f.obraId && visObra(f.obraId)));
+const potValidar = (f) => CANWRITE && f.valid === 'Pendent' && !esAdm() && (f.obraId ? perMi(f.obraId) : rolAra() === 'gerent');
 const diesDes = (d) => d ? Math.max(0, Math.round((new Date(today() + 'T12:00:00') - new Date(String(d).slice(0, 10) + 'T12:00:00')) / 864e5)) : 0;
 const PET_A = ['Administració', "Cap d'obra"];
+/* ---------- Qui rep cada missatge ----------
+   Les factures i peticions d'una obra arriben al cap de producció i al cap d'obra de la fitxa. Si tots dos són fora (o no n'hi ha),
+   pugen al primer esglaó que hi hagi i no sigui fora: cap de grup, cap d'àrea i, finalment, el gerent (sempre). */
+S.fora = [];
+COLS.push('fora');
+M.fora = { t: 'Absències', s: 'absència', tit: 'nom', camps: [
+  { k: 'nom', l: 'Persona', tp: 'sel', o: [''] }, { k: 'motiu', l: 'Motiu', tp: 'sel', o: ['Vacances', 'Baixa', 'Altres'] },
+  { k: 'des', l: 'Des del', tp: 'date', req: 1 }, { k: 'fins', l: 'Fins al (inclòs)', tp: 'date', req: 1 }, { k: 'per', l: 'Marcada per', tp: 'text' }],
+cols: ['nom', 'motiu', 'des', 'fins', 'per'] };
+const foraDe = (nom, dia = today()) => S.fora.find((a) => nomNorm(a.nom) === nomNorm(nom) && (a.des || '') <= dia && dia <= (a.fins || '9999'));
+const gerents = () => { const ms = ((OB() && OB().membres) || []).filter((m) => m.rol === 'gerent').map((m) => m.nom); return ms.length ? ms : [meuNom()]; };
+const ESGLAONS = [['capProd', 'cap', "Cap d'obra"], ['capGrup', 'Cap de grup'], ['capArea', "Cap d'àrea"]];
+function destinataris(oid) {
+  const o = obra(oid) || {}, fora = [];
+  const prova = (ks) => { const ns = ks.map((k) => String(o[k] || '').trim()).filter(Boolean); const hi = ns.filter((n) => { const f = foraDe(n); if (f) fora.push([n, f]); return !f; }); return hi; };
+  for (const ks of [['capProd', 'cap'], ['capGrup'], ['capArea']]) { const hi = prova(ks); if (hi.length) return { noms: new Set(hi.map(nomNorm)), fora }; }
+  return { noms: new Set(gerents().map(nomNorm)), fora };
+}
+const perMi = (oid) => destinataris(oid).noms.has(nomNorm(meuNom()));
+const substTxt = (oid) => { const d = destinataris(oid); return d.fora.length && perMi(oid) ? `Ho reps perquè ${d.fora.map(([n, f]) => `${n} és ${f.motiu === 'Baixa' ? 'de baixa' : f.motiu === 'Vacances' ? 'de vacances' : 'fora'} fins al ${fmtD(f.fins)}`).join(' i ')}` : ''; };
 const PET_TIPUS = ['Alta de proveïdor o subcontractista', 'Documentació de subcontractista (CAE)', 'Factura que falta', 'Pagament urgent', 'Certificació', 'Dubte', 'Altres'];
 
 /* ---------- Peticions ---------- */
@@ -78,6 +98,9 @@ function safataDades() {
   const pets = S.peticions.filter((p) => p.estat !== 'Resolta' && visObra(p.obraId));
   return {
     pend: fs.filter((f) => f.valid === 'Pendent'),
+    pendMeves: fs.filter((f) => f.valid === 'Pendent' && (f.obraId ? perMi(f.obraId) : rolAra() === 'gerent')),
+    rebMeves: fs.filter((f) => f.valid === 'Rebutjada' && nomNorm(f.validPer) === me),
+    petsPerMi: pets.filter((p) => p.perA === "Cap d'obra" && (p.obraId ? perMi(p.obraId) : rolAra() === 'gerent')),
     reb: fs.filter((f) => f.valid === 'Rebutjada'),
     perPagar: fs.filter((f) => f.valid === 'Validada' && f.estat !== 'Pagada'),
     certs: (S.certificacions || []).filter((c) => c.estat === 'Conformada' && typeof feDeCert === 'function' && !feDeCert(c.id) && visObra(c.obraId)),
@@ -87,17 +110,16 @@ function safataDades() {
 }
 function safataCompte() {
   const r = rolAra(); if (!['gerent', 'cap_area', 'administratiu', ...ROLS_PEU].includes(r)) return 0;
-  const d = safataDades();
-  if (esCapObra()) return d.pend.length + d.petsCap.length;
+  const d = ambObresMeves(safataDades);
   if (esAdm()) return d.reb.length + d.certs.length + d.petsAdm.length;
-  return d.pend.length + d.reb.length + d.certs.length + d.petsAdm.length + d.petsCap.length;
+  return d.pendMeves.length + d.petsPerMi.length;
 }
 const obraLb = (oid) => { const o = obra(oid); return o ? `${esc(o.codi || '')} ${esc(o.nom || '')}` : 'Sense obra'; };
 function facFila(f, tipus) {
   const t = totF(f).total, sp = senseProforma(f) ? '<span class="sf-chip">Sense proforma</span>' : '';
   let bt = `<button class="btn sm" data-act="edit" data-mk="factures" data-id="${esc(f.id)}">Obre</button>`, s = '', tone = 'warn';
   if (tipus === 'pend') {
-    s = `registrada${f.registradaPer ? ' per ' + esc(f.registradaPer) : ''} · esperant validació${diesDes(f.actualitzat) ? ' fa ' + diesDes(f.actualitzat) + ' dies' : ''}`;
+    s = `registrada${f.registradaPer ? ' per ' + esc(f.registradaPer) : ''} · esperant validació${diesDes(f.actualitzat) ? ' fa ' + diesDes(f.actualitzat) + ' dies' : ''}${esAdm() ? ` · la rep ${esc([...destinataris(f.obraId).noms].length ? nomsDe(f.obraId) : '—')}` : ''}${substTxt(f.obraId) ? ` · <b style="color:var(--warn,#b26b00)">${esc(substTxt(f.obraId))}</b>` : ''}`;
     if (potValidar(f)) bt = `<button class="btn sm" data-act="edit" data-mk="factures" data-id="${esc(f.id)}">Obre</button><button class="btn sm" data-act="facRebutja" data-id="${esc(f.id)}">Rebutja</button><button class="btn sm pri" data-act="facValida" data-id="${esc(f.id)}">Valida</button>`;
   } else if (tipus === 'reb') {
     tone = 'bad'; s = `«${esc(f.motiu || 'Sense motiu')}» · ${esc(f.validPer || '')}`;
@@ -108,9 +130,10 @@ function facFila(f, tipus) {
   }
   return `<div class="sf-row t-${tone}"><div><b>${esc(f.num || '')} · ${esc(f.tercer || '')}</b>${tipus === 'reb' ? pill('Rebutjada') : ''}${sp}<div class="s">${obraLb(f.obraId)} · ${fmtM(t)} · ${s}</div></div><div class="bts">${bt}</div></div>`;
 }
+const nomsDe = (oid) => { const o = obra(oid) || {}, d = destinataris(oid).noms, ns = ['capProd', 'cap', 'capGrup', 'capArea'].map((k) => o[k]).filter((n) => n && d.has(nomNorm(n))); return [...new Set(ns.length ? ns : gerents())].join(' i '); };
 function petFila(p) {
   const tard = p.limit && p.limit < today();
-  return `<div class="sf-row t-${tard ? 'bad' : 'info'}"><div><b>${esc(p.titol || '')}</b> <span class="pill t-info">${esc(p.tipus || 'Petició')}</span><div class="s">${esc(p.de || '—')} → ${esc(p.perA || '')} · ${obraLb(p.obraId)}${p.limit ? ` · <span style="${tard ? 'color:var(--bad);font-weight:600' : ''}">per al ${fmtD(p.limit)}</span>` : ''}${(p.comentaris || []).length ? ` · ${p.comentaris.length} comentaris` : ''}</div></div>
+  return `<div class="sf-row t-${tard ? 'bad' : 'info'}"><div><b>${esc(p.titol || '')}</b> <span class="pill t-info">${esc(p.tipus || 'Petició')}</span><div class="s">${esc(p.de || '—')} → ${esc(p.perA === "Cap d'obra" && p.obraId ? nomsDe(p.obraId) : p.perA || '')} · ${obraLb(p.obraId)}${p.perA === "Cap d'obra" && substTxt(p.obraId) ? ` · <b>${esc(substTxt(p.obraId))}</b>` : ''}${p.limit ? ` · <span style="${tard ? 'color:var(--bad);font-weight:600' : ''}">per al ${fmtD(p.limit)}</span>` : ''}${(p.comentaris || []).length ? ` · ${p.comentaris.length} comentaris` : ''}</div></div>
     <div class="bts"><button class="btn sm" data-act="edit" data-mk="peticions" data-id="${esc(p.id)}">Obre</button>${CANWRITE ? `<button class="btn sm pri" data-act="petResol" data-id="${esc(p.id)}">Resolta</button>` : ''}</div></div>`;
 }
 function certFila(c) {
@@ -121,11 +144,12 @@ const sec = (t, sub, items, f, buit) => `<div class="sf-sec"><h2>${t}<small>${su
 function safataCos() {
   const d = safataDades(), pend = (a) => a.slice().sort((x, y) => String(x.actualitzat || '').localeCompare(String(y.actualitzat || '')));
   const pets = (l) => l.slice().sort((a, b) => String(a.limit || '9').localeCompare(String(b.limit || '9')));
-  if (esCapObra()) {
-    return sec('Factures per validar', `${d.pend.length}`, pend(d.pend), (f) => facFila(f, 'pend'), 'No tens cap factura per validar.')
-      + sec("Peticions per a tu", `${d.petsCap.length}`, pets(d.petsCap), petFila, "Administració no t'ha demanat res.")
-      + sec('Les teves peticions obertes', `${d.meves.filter((p) => p.perA !== "Cap d'obra").length}`, pets(d.meves.filter((p) => p.perA !== "Cap d'obra")), petFila, "No tens cap petició oberta a administració.")
-      + (d.reb.length ? sec('Rebutjades, esperant administració', `${d.reb.length}`, d.reb, (f) => facFila(f, 'reb'), '') : '');
+  if (!esAdm()) {
+    const mv = d.meves.filter((p) => p.perA !== "Cap d'obra");
+    return sec('Factures per validar', `${d.pendMeves.length}`, pend(d.pendMeves), (f) => facFila(f, 'pend'), 'No tens cap factura per validar.')
+      + sec("Peticions per a tu", `${d.petsPerMi.length}`, pets(d.petsPerMi), petFila, "Administració no t'ha demanat res.")
+      + sec('Les teves peticions obertes', `${mv.length}`, pets(mv), petFila, "No tens cap petició oberta a administració.")
+      + (d.rebMeves.length ? sec('Factures que has rebutjat, esperant administració', `${d.rebMeves.length}`, d.rebMeves, (f) => facFila(f, 'reb'), '') : '');
   }
   const h = sec('Rebutjades pel cap d\'obra', `${d.reb.length}`, d.reb, (f) => facFila(f, 'reb'), 'Cap factura rebutjada.')
     + sec('Certificacions per facturar', `${d.certs.length}`, d.certs, certFila, 'Cap certificació conformada pendent de facturar.')
@@ -136,8 +160,8 @@ function safataCos() {
 }
 function safataHtml() {
   const cap = esCapObra();
-  return `<div class="head"><div><div class="eyebrow">${cap ? 'Obres' : 'Administració'}</div><h1>Safata</h1></div><span class="sp"></span>${CANWRITE ? `<button class="btn pri" data-act="new" data-mk="peticions" data-def='${esc(JSON.stringify({ perA: esAdm() ? "Cap d'obra" : 'Administració' }))}'>+ Nova petició</button>` : ''}</div>
-  <div class="small" style="margin:-6px 0 16px">${cap ? "Les factures que administració t'ha registrat i les peticions entre tu i administració, de les teves obres." : esAdm() ? "El que t'han tornat els caps d'obra, el que has de facturar i les peticions, de les teves obres." : "Tot el que passa entre els caps d'obra i administració, de les teves obres."}</div>${safataCos()}`;
+  return `<div class="head"><div><div class="eyebrow">${cap ? 'Obres' : 'Administració'}</div><h1>Safata</h1></div><span class="sp"></span>${esAdm() ? '' : `<button class="btn" data-act="foraObre">Absències${foraActives().length ? ` <span class="code">${foraActives().length}</span>` : ''}</button>`}${CANWRITE ? `<button class="btn pri" data-act="new" data-mk="peticions" data-def='${esc(JSON.stringify({ perA: esAdm() ? "Cap d'obra" : 'Administració' }))}'>+ Nova petició</button>` : ''}</div>
+  <div class="small" style="margin:-6px 0 16px">${esAdm() ? "El que t'han tornat els caps d'obra, el que has de facturar i les peticions, de les teves obres." : "Els teus missatges: les factures que has de validar i les peticions entre tu i administració. Si un cap de les teves obres és fora, aquí hi trobaràs també el que li arriba a ell."}</div>${foraAvis()}${safataCos()}`;
 }
 
 /* ---------- Tauler de l'administratiu ---------- */
@@ -154,6 +178,7 @@ function admTaulerHtml() {
 
 /* ---------- Avisos a les fitxes d'obra (Obres) i al tauler dels caps ---------- */
 function admAvisosObra(oid) {
+  if (esAdm() || !perMi(oid)) return [];
   const fs = facRebudes().filter((f) => f.obraId === oid && f.valid === 'Pendent'), sp = fs.filter(senseProforma);
   const ps = S.peticions.filter((p) => p.obraId === oid && p.estat !== 'Resolta' && p.perA === "Cap d'obra");
   const av = [];
@@ -163,11 +188,12 @@ function admAvisosObra(oid) {
 }
 const _dashAdm = dashHtml;
 dashHtml = function () {
-  const h = _dashAdm(); if (!esCapObra()) return h;
-  const d = safataDades(), li = (tn, tx, sub) => `<li class="t-${tn}" data-act="goSafata" style="cursor:pointer"><span class="dot"></span><div class="tx">${esc(tx)}<div class="small">${esc(sub)}</div></div></li>`;
+  const h = _dashAdm(); if (esAdm() || !ROLS_TAULER.includes(rolAra())) return h;
+  const d0 = ambObresMeves(safataDades), d = { pend: d0.pendMeves, petsCap: d0.petsPerMi }, li = (tn, tx, sub) => `<li class="t-${tn}" data-act="goSafata" style="cursor:pointer"><span class="dot"></span><div class="tx">${esc(tx)}<div class="small">${esc(sub)}</div></div></li>`;
   const items = [...d.pend.map((f) => li(senseProforma(f) ? 'bad' : 'warn', `Factura per validar · ${f.num || ''}${senseProforma(f) ? ' · sense proforma' : ''}`, `${f.tercer || ''} · ${fmtM(totF(f).total)} · ${(obra(f.obraId) || {}).codi || ''}`)),
     ...d.petsCap.map((p) => li(p.limit && p.limit < today() ? 'bad' : 'info', `Petició d'administració · ${p.titol || ''}`, `${p.de || ''}${p.limit ? ' · per al ' + fmtD(p.limit) : ''}`))].join('');
   if (!items) return h;
+  if (!/<section class="panel"><h2>Requereix atenció/.test(h)) return h.replace(/(<div class="grid2[^"]*">)/, `$1<section class="panel"><h2>Els teus missatges</h2><ul class="alist">${items}</ul></section>`);
   return h.replace(/(<section class="panel"><h2>Requereix atenció[\s\S]*?<ul class="alist"[^>]*>)/, `$1${items}`);
 };
 
@@ -299,3 +325,28 @@ obraHtml = function (id) {
 // La fitxa de l'obra també diu qui és l'administratiu/va.
 const _obraAdm2 = obraHtml;
 obraHtml = function (id) { const o = obra(id) || {}; return _obraAdm2(id).replace("<dt>Cap de producció</dt>", `<dt>Administratiu/va</dt><dd>${esc(o.admObra || '—')}</dd><dt>Cap de producció</dt>`); };
+
+/* ---------- Absències (vacances i baixes) ---------- */
+const foraActives = () => S.fora.filter((a) => (a.fins || '9999') >= today()).sort((a, b) => String(a.des).localeCompare(String(b.des)));
+const POT_MARCAR_ALTRES = ['gerent', 'cap_area', 'cap_grup'];
+function foraAvis() {
+  const f = foraDe(meuNom()); return f ? `<div class="sf-row t-warn" style="margin-bottom:16px"><div><b>Consta que ets fora fins al ${fmtD(f.fins)}</b><div class="s">Mentre siguis fora, els teus missatges van al teu superior. Si ja has tornat, esborra l'absència.</div></div><div class="bts"><button class="btn sm" data-act="edit" data-mk="fora" data-id="${esc(f.id)}">Obre</button></div></div>` : '';
+}
+function foraHtml() {
+  const l = foraActives();
+  return `<div class="small">Mentre algú és fora, les factures i peticions de les seves obres van a l'esglaó superior: cap de producció i cap d'obra, cap de grup, cap d'àrea i gerent. Cadascú pot marcar les seves absències; el gerent, els caps d'àrea i els caps de grup poden marcar les de qualsevol.</div>
+  ${l.length ? `<div class="tw" style="margin-top:10px"><table><thead><tr><th>Persona</th><th>Motiu</th><th>Des del</th><th>Fins al</th></tr></thead><tbody>${l.map((a) => `<tr data-act="edit" data-mk="fora" data-id="${esc(a.id)}"><td class="t-main">${esc(a.nom)}</td><td>${esc(a.motiu || '')}</td><td>${fmtD(a.des)}</td><td>${fmtD(a.fins)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="sf-buit" style="margin-top:10px">No hi ha cap absència marcada.</div>'}`;
+}
+const _openFora = openForm;
+openForm = function (mk, id, def) {
+  if (mk !== 'fora') return _openFora(mk, id, def);
+  const f = M.fora.camps[0], ms = ((OB() && OB().membres) || []).filter((m) => ['gerent', 'cap_area', 'cap_grup', 'cap_obra', 'cap_produccio', 'administratiu'].includes(m.rol)).map((m) => String(m.nom || '').trim()).filter(Boolean);
+  f.o = POT_MARCAR_ALTRES.includes(rolAra()) ? [...new Set([meuNom(), ...ms])].sort((a, b) => a.localeCompare(b, 'ca')) : [meuNom()];
+  if (!id) def = { nom: meuNom(), per: meuNom(), motiu: 'Vacances', des: today(), ...(def || {}) };
+  _openFora(mk, id, def);
+  const per = $('#fld-per'); if (per) per.disabled = true;
+};
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-act="foraObre"]'); if (!a) return;
+  drawer('Absències', foraHtml(), `<span class="sp"></span><button class="btn" data-act="close">Tanca</button>${CANWRITE ? '<button class="btn pri" data-act="new" data-mk="fora">+ Marca una absència</button>' : ''}`);
+});

@@ -97,6 +97,7 @@ if (new URLSearchParams(location.search).has('equip')) {
   posa('factures', 'v4', { num: 'FR-2318', sentit: 'Rebuda', obraId: 'o1', tercer: 'Formigons del Vallès', base: 3977, iva: '21%', data: dia(-10), venciment: dia(3), valid: 'Validada', validPer: 'Joan Prova', validData: dia(0), proformaId: 'pfz' });
   posa('peticions', 'pt1', { num: 'PT-1', obraId: 'o2', perA: 'Administració', tipus: 'Alta de proveïdor o subcontractista', titol: "Donar d'alta Pintures Montseny SL", de: P.ob1, limit: dia(4), estat: 'Oberta' });
   posa('peticions', 'pt2', { num: 'PT-2', obraId: 'o1', perA: "Cap d'obra", tipus: 'Factura que falta', titol: 'Falta la factura de novembre de la grua', de: 'Laia Ferrer', limit: dia(-1), estat: 'Oberta' });
+  if (new URLSearchParams(location.search).has('fora')) { posa('fora', 'f1', { nom: P.ob1, motiu: 'Vacances', des: dia(-2), fins: dia(5), per: P.ob1 }); posa('fora', 'f2', { nom: P.pr1, motiu: 'Baixa', des: dia(-1), fins: dia(10), per: P.ar1 }); }
   posa('oportunitats', 'pv1', { nom: 'Reforma integral pis Eixample', modalitat: 'Pressupost privat', client: 'Família Ferrer', contacte: 'Montse Ferrer', telefon: '600 000 000', estat: 'En estudi', import: 78000, presentacio: dia(6), visita: dia(-3), validesa: dia(36), tipus: 'Rehabilitació' });
 }
 window.FILES = files; window.CRIDES = []; window.PUJATS = {}; window.ROL = new URLSearchParams(location.search).get('rol') || 'gerent'; window.SUPER = true; window.ACCEPTAT = new URLSearchParams(location.search).has('nou') ? null : '2026-01-01';
