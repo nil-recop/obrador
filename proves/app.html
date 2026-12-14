@@ -78,7 +78,7 @@ posa('parts', 'rc-w5', { data: '2026-11-15', obraId: 'o3', treballador: 'Manobre
 window.NOM = new URLSearchParams(location.search).get('nom') || 'Prova Admin';
 if (new URLSearchParams(location.search).has('equip')) {
   const P = { ar1: 'Marta Soler', ar2: 'Jordi Puig', gr1: 'Pere Vila', gr2: 'Laia Font', ob1: 'Joan Prova', ob2: 'Anna Roca', ob3: 'Xavi Mas', pr1: 'Núria Camps', pr2: 'Oriol Serra' };
-  window.EQUIP = [['Prova Admin', 'gerent'], [P.ar1, 'cap_area'], [P.ar2, 'cap_area'], [P.gr1, 'cap_grup'], [P.gr2, 'cap_grup'], [P.ob1, 'cap_obra'], [P.ob2, 'cap_obra'], [P.ob3, 'cap_obra'], [P.pr1, 'cap_produccio'], [P.pr2, 'cap_produccio'], ['Encarregat Prova', 'encarregat']].map(([nom, rol], i) => ({ user_id: 'u' + i, nom, rol }));
+  window.EQUIP = [['Prova Admin', 'gerent'], [P.ar1, 'cap_area'], [P.ar2, 'cap_area'], [P.gr1, 'cap_grup'], [P.gr2, 'cap_grup'], [P.ob1, 'cap_obra'], [P.ob2, 'cap_obra'], [P.ob3, 'cap_obra'], [P.pr1, 'cap_produccio'], [P.pr2, 'cap_produccio'], ['Laia Ferrer', 'administratiu'], ...(new URLSearchParams(location.search).has('rrhh') ? [['Rosa Prats', 'rrhh']] : []), ['Encarregat Prova', 'encarregat']].map(([nom, rol], i) => ({ user_id: 'u' + i, nom, rol }));
   const ob = (id, codi, nom, estat, a, g, c, pr, x) => { const f = files.get('obres/' + id); const d = { codi, nom, estat, capArea: a, capGrup: g, cap: c, capProd: pr, ...(x || {}) }; if (f) Object.assign(f.dades, d); else posa('obres', id, d); };
   ob('o1', '10001', 'Habitatges Can Ribes', 'En execució', P.ar1, P.gr1, P.ob1, P.pr1, { encObra: 'Encarregat Prova', pressupost: 850000, client: 'Promocions Ribes SL' });
   ob('o2', '10002', 'Escola Turó Blau', 'En execució', P.ar1, P.gr1, P.ob1, P.pr1);
@@ -89,6 +89,14 @@ if (new URLSearchParams(location.search).has('equip')) {
   ob('o8', '10008', 'Reforma local comercial Gran Via', 'Preparació', '', '', '', '', { pressupost: 150000 });
   ob('o6', '9981', 'CAP Sant Jordi', 'Tancada', P.ar1, P.gr1, P.ob1, P.pr1, { pressupost: 990000, fi: '2026-06-30' });
   ob('o7', '9990', 'Biblioteca municipal', 'Recepció provisional', P.ar2, P.gr2, P.ob2, '', { pressupost: 640000, fi: '2026-10-15' });
+  // Administració: factures per validar, rebutjades, certificació per facturar i peticions (obrador-administracio.js)
+  files.get('obres/o2').dades.admObra = 'Laia Ferrer';
+  posa('factures', 'v1', { num: 'FR-2322', sentit: 'Rebuda', obraId: 'o2', tercer: 'Lloguers Baix Llobregat', base: 1140.5, iva: '21%', data: dia(-3), valid: 'Pendent', registradaPer: 'Laia Ferrer', proformaId: 'pfx' });
+  posa('factures', 'v2', { num: 'FR-2325', sentit: 'Rebuda', obraId: 'o2', tercer: 'Ferralla Garcia', base: 5704, iva: '21%', data: dia(-1), valid: 'Pendent', registradaPer: 'Laia Ferrer', comentaris: [{ qui: 'Laia Ferrer', data: dia(-1) + 'T09:00:00Z', text: 'Ha arribat sense proforma. És correcta?' }] });
+  posa('factures', 'v3', { num: 'FR-2301', sentit: 'Rebuda', obraId: 'o1', tercer: 'Ferralla Garcia', base: 2300, iva: '21%', data: dia(-8), valid: 'Rebutjada', validPer: 'Joan Prova', motiu: 'Falten els albarans de la setmana 46', proformaId: 'pfy' });
+  posa('factures', 'v4', { num: 'FR-2318', sentit: 'Rebuda', obraId: 'o1', tercer: 'Formigons del Vallès', base: 3977, iva: '21%', data: dia(-10), venciment: dia(3), valid: 'Validada', validPer: 'Joan Prova', validData: dia(0), proformaId: 'pfz' });
+  posa('peticions', 'pt1', { num: 'PT-1', obraId: 'o2', perA: 'Administració', tipus: 'Alta de proveïdor o subcontractista', titol: "Donar d'alta Pintures Montseny SL", de: P.ob1, limit: dia(4), estat: 'Oberta' });
+  posa('peticions', 'pt2', { num: 'PT-2', obraId: 'o1', perA: "Cap d'obra", tipus: 'Factura que falta', titol: 'Falta la factura de novembre de la grua', de: 'Laia Ferrer', limit: dia(-1), estat: 'Oberta' });
   posa('oportunitats', 'pv1', { nom: 'Reforma integral pis Eixample', modalitat: 'Pressupost privat', client: 'Família Ferrer', contacte: 'Montse Ferrer', telefon: '600 000 000', estat: 'En estudi', import: 78000, presentacio: dia(6), visita: dia(-3), validesa: dia(36), tipus: 'Rehabilitació' });
 }
 window.FILES = files; window.CRIDES = []; window.PUJATS = {}; window.ROL = new URLSearchParams(location.search).get('rol') || 'gerent'; window.SUPER = true; window.ACCEPTAT = new URLSearchParams(location.search).has('nou') ? null : '2026-01-01';
@@ -112,6 +120,7 @@ window.fetch = async (u, o = {}) => {
   if (p === '/auth/v1/token') return b.refresh_token || b.password === 'prova-12345' ? js({ access_token: tk(), refresh_token: 'r', expires_in: 3600 }) : js({ msg: 'no' }, 400);
   if (p.startsWith('/auth/')) return js({});
   if (p.endsWith('obrador_membres') && window.EQUIP && g('empresa_id') && !String(g('select')).includes('acceptat')) return js(window.EQUIP);
+  if (p.endsWith('obrador_membres') && window.EQUIP && g('empresa_id') && String(g('select')).includes('correu')) return js(window.EQUIP.map((x) => ({ ...x, correu: x.user_id + '@prova.test', alta: '2026-01-01', acceptat: '2026-01-02' })));
   if (p.endsWith('obrador_membres')) return js(window.EMPRESES.map((e) => ({ user_id: uid, empresa_id: e.id, nom: window.NOM, rol: window.ROL, correu: 'a@prova.test', alta: '2026-01-01', acceptat: window.ACCEPTAT, obrador_empreses: { id: e.id, nom: e.nom, estat: 'activa', baixa_sol: null } })).filter((x, i) => !g('empresa_id') || i === 0));
   if (p === '/rest/v1/rpc/obrador_jo') return js({ super: window.SUPER });
   if (p === '/rest/v1/rpc/obrador_accepta') { window.ACCEPTAT = '2026-12-12'; return new Response(null, { status: 204 }); }

@@ -16,7 +16,7 @@ const CORS = {
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 class Err extends Error { constructor(public status: number, msg: string) { super(msg); } }
 
-const ROLS = ['gerent', 'cap_area', 'cap_grup', 'cap_obra', 'cap_produccio', 'encarregat', 'lectura'];
+const ROLS = ['gerent', 'cap_area', 'cap_grup', 'cap_obra', 'cap_produccio', 'administratiu', 'rrhh', 'encarregat', 'lectura'];
 const correuOk = (c: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c) && c.length <= 200;
 const net = (s: unknown, n = 120) => String(s ?? '').trim().slice(0, n);
 
@@ -24,6 +24,12 @@ async function rolA(user: string, empresa: string) {
   const { data } = await adm.from('obrador_membres').select('rol, obrador_empreses!inner(estat)').eq('user_id', user).eq('empresa_id', empresa).maybeSingle();
   // deno-lint-ignore no-explicit-any
   return data && (data as any).obrador_empreses?.estat === 'activa' ? data.rol : null;
+}
+// Usuaris i rols: si l'empresa té algú de recursos humans, ho porta aquesta persona; si no, el gerent i els caps d'àrea.
+async function gestionaUsuaris(user: string, empresa: string) {
+  const r = await rolA(user, empresa);
+  const { count } = await adm.from('obrador_membres').select('user_id', { count: 'exact', head: true }).eq('empresa_id', empresa).eq('rol', 'rrhh');
+  return { pot: (count || 0) > 0 ? r === 'rrhh' : r === 'gerent' || r === 'cap_area', rol: r };
 }
 async function esSuper(user: string) {
   const { data, error } = await adm.rpc('obrador_es_super_de', { p_user: user });
@@ -97,12 +103,14 @@ Deno.serve(async (req) => {
 
     switch (b.accio) {
       case 'convida': {
-        if (await rolA(me, empresa) !== 'gerent' && !(await esSuper(me))) throw new Err(403, 'Només el gerent pot convidar persones.');
+        const g = await gestionaUsuaris(me, empresa), super_ = !g.pot && await esSuper(me);
+        if (!g.pot && !super_) throw new Err(403, 'No tens permís per convidar persones.');
+        if (!super_ && net(b.rol, 20) === 'gerent' && !['gerent', 'rrhh'].includes(g.rol || '')) throw new Err(403, 'Només el gerent o recursos humans poden convidar un gerent.');
         return json(await convida(empresa, net(b.correu, 200), net(b.nom, 80), net(b.rol, 20)));
       }
       case 'enllac': {
         // Enllaç nou per a algú que encara no ha entrat (o que ha perdut la contrasenya).
-        if (await rolA(me, empresa) !== 'gerent') throw new Err(403, 'Només el gerent.');
+        if (!(await gestionaUsuaris(me, empresa)).pot) throw new Err(403, 'No tens permís per gestionar usuaris.');
         const { data: m } = await adm.from('obrador_membres').select('correu').eq('empresa_id', empresa).eq('user_id', net(b.user, 40)).maybeSingle();
         if (!m?.correu) throw new Err(404, 'Aquesta persona no és de l\'empresa.');
         const r = await adm.auth.admin.generateLink({ type: 'recovery', email: m.correu });

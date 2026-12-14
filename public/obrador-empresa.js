@@ -23,6 +23,9 @@ const ROL_TXT = {
 };
 // Pantalles que veu l'encarregat (la resta, la base de dades no les hi serveix).
 const ENCARREGAT_VEU = new Set(['tauler', 'capobra', 'obres', 'partides', 'planificacio', 'parts', 'diari', 'horari', 'tercers', 'personal', 'organigrama', 'actius', 'qualitat', 'documents', 'privadesa']);
+// Administratiu/va d'obra: Administració, les seves obres en consulta i documents. Recursos humans: persones i usuaris.
+const ADMINISTRATIU_VEU = new Set(['tauler', 'capobra', 'obres', 'safata', 'factures', 'emeses', 'cobraments', 'tresoreria', 'tercers', 'horari', 'comandes', 'proformes', 'ofertes', 'certificacions', 'peticions', 'documents', 'privadesa']);
+const RRHH_VEU = new Set(['personal', 'organigrama', 'horari', 'documents', 'privadesa']);
 const OB = () => window.Obrador || null;
 const rolMeu = () => (OB() && OB().rol) || null;
 const esGerent = () => rolMeu() === 'gerent';
@@ -40,9 +43,12 @@ const ADM_RUTES = ['usuaris', 'dades', 'paperera', 'privadesa', 'plataforma'];
 const potRuta = (k) => {
   const r = rolMeu();
   if (k === 'plataforma') return !!(OB() && OB().super);
-  if (k === 'usuaris' || k === 'dades') return r === 'gerent';
-  if (k === 'paperera') return ['gerent', 'cap_area', 'cap_grup', 'cap_obra', 'cap_produccio'].includes(r);
+  if (k === 'usuaris') return ['gerent', 'cap_area', 'rrhh'].includes(r);
+  if (k === 'dades') return r === 'gerent';
+  if (k === 'paperera') return ['gerent', 'cap_area', 'cap_grup', 'cap_obra', 'cap_produccio', 'administratiu'].includes(r);
   if (r === 'encarregat') return ENCARREGAT_VEU.has(k);
+  if (r === 'administratiu') return ADMINISTRATIU_VEU.has(k);
+  if (r === 'rrhh') return RRHH_VEU.has(k);
   return true;
 };
 navAfegeix('Compte', ['usuaris', 'Usuaris i rols', ICO.usuaris]);
@@ -118,25 +124,30 @@ async function carregaUsuaris() {
 }
 function usuarisHtml() {
   if (!ADM.usuaris) { carregaUsuaris(); return '<div class="loading">Carregant usuaris…</div>'; }
-  const me = ME && ME.id, opt = (v) => Object.keys(ROL_NOM).map((k) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(ROL_NOM[k])}</option>`).join('');
+  const me = ME && ME.id, jo = rolMeu(), rh = ADM.usuaris.some((u) => u.rol === 'rrhh');
+  const gestiona = rh ? jo === 'rrhh' : ['gerent', 'cap_area'].includes(jo), potRol = gestiona || jo === 'cap_area', potGer = ['gerent', 'rrhh'].includes(jo);
+  const opt = (v, ger) => Object.keys(ROL_NOM).filter((k) => k === v || k !== 'gerent' || ger).map((k) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(ROL_NOM[k])}</option>`).join('');
+  const qui = rh ? (jo === 'rrhh' ? 'Com a recursos humans, portes els usuaris de l\'empresa i els seus noms. Els caps d\'àrea també poden canviar rols.' : jo === 'cap_area' ? 'Els usuaris els porta recursos humans. Tu pots canviar rols (excepte els de gerent).' : 'Els usuaris els porta recursos humans. Aquí només els pots consultar.')
+    : 'Com que l\'empresa no té ningú amb el rol de recursos humans, els usuaris els porten el gerent i els caps d\'àrea. Si n\'hi poses un, passarà a portar-los ell.';
   return `<div class="head"><div><div class="eyebrow">Compte</div><h1>Usuaris i rols</h1></div></div>
-  <div class="adm-rols">${Object.keys(ROL_NOM).map((k) => `<div><b>${esc(ROL_NOM[k])}</b>${esc(ROL_TXT[k])}</div>`).join('')}</div>
-  <section class="panel" style="margin-bottom:16px"><h2>Convida una persona</h2><div class="pb">
+  <div class="small" style="margin:-4px 0 14px">${esc(qui)}</div>
+  <div class="adm-rols">${Object.keys(ROL_NOM).map((k) => `<div><b>${esc(ROL_NOM[k])}</b>${esc(ROL_TXT[k] || '')}</div>`).join('')}</div>
+  ${gestiona ? `<section class="panel" style="margin-bottom:16px"><h2>Convida una persona</h2><div class="pb">
     <form id="admConv" class="fgrid" novalidate>
       <div class="fld"><label for="ac-c">Correu *</label><input id="ac-c" name="correu" type="email" required autocomplete="off"></div>
       <div class="fld"><label for="ac-n">Nom</label><input id="ac-n" name="nom" type="text" maxlength="80"></div>
-      <div class="fld"><label for="ac-r">Rol</label><select id="ac-r" name="rol">${opt('encarregat')}</select></div>
+      <div class="fld"><label for="ac-r">Rol</label><select id="ac-r" name="rol">${opt('encarregat', potGer)}</select></div>
     </form>
     <div class="adm-acc"><button class="btn pri" data-act="admConvida">Convida</button></div>
     ${ADM.enllac ? `<div class="small" style="margin-top:12px">Envia aquest enllaç a <b>${esc(ADM.enllac.correu)}</b> (per correu o WhatsApp). Hi triarà la contrasenya i entrarà directament. Caduca en 24 hores i només serveix una vegada.</div>${linkHtml(ADM.enllac.url)}
       <div class="adm-acc"><a class="btn sm" href="mailto:${encodeURIComponent(ADM.enllac.correu)}?subject=${encodeURIComponent('Accés a l\'Obrador de ' + empNom())}&body=${encodeURIComponent('Hola,\n\nT\'he donat accés a l\'Obrador de ' + empNom() + '. Entra amb aquest enllaç per triar la contrasenya:\n\n' + ADM.enllac.url + '\n\nL\'enllaç caduca en 24 hores.')}">Obre un correu amb l'enllaç</a></div>`
       : ADM.enllacExist ? `<div class="small" style="margin-top:12px">${esc(ADM.enllacExist)} ja tenia compte: ja pot entrar amb la seva contrasenya i veurà aquesta empresa.</div>` : ''}
-  </div></section>
+  </div></section>` : ''}
   <section class="panel"><h2>Persones amb accés<span class="sp"></span><span class="small">${ADM.usuaris.length}</span></h2><div class="tw"><table><thead><tr><th>Nom</th><th>Correu</th><th>Rol</th><th>Alta</th><th>Condicions</th><th></th></tr></thead><tbody>
-  ${ADM.usuaris.map((u) => `<tr style="cursor:default"><td>${esc(u.nom)}${u.user_id === me ? ' <span class="small">(tu)</span>' : ''}</td><td class="small">${esc(u.correu || '—')}</td>
-    <td><select data-admrol="${esc(u.user_id)}" aria-label="Rol de ${esc(u.nom)}">${opt(u.rol)}</select></td><td>${fmtD(u.alta)}</td>
+  ${ADM.usuaris.map((u) => `<tr style="cursor:default"><td>${gestiona ? `<input data-admnom="${esc(u.user_id)}" data-abans="${esc(u.nom)}" value="${esc(u.nom)}" maxlength="80" aria-label="Nom de ${esc(u.nom)}" style="min-width:150px">` : esc(u.nom)}${u.user_id === me ? ' <span class="small">(tu)</span>' : ''}</td><td class="small">${esc(u.correu || '—')}</td>
+    <td>${potRol && (potGer || u.rol !== 'gerent') ? `<select data-admrol="${esc(u.user_id)}" aria-label="Rol de ${esc(u.nom)}">${opt(u.rol, potGer)}</select>` : esc(ROL_NOM[u.rol] || u.rol)}</td><td>${fmtD(u.alta)}</td>
     <td>${u.acceptat ? fmtD(u.acceptat) : '<span class="small">Encara no ha entrat</span>'}</td>
-    <td style="white-space:nowrap">${!u.acceptat ? `<button class="btn sm" data-act="admEnllac" data-id="${esc(u.user_id)}" data-c="${esc(u.correu)}">Enllaç nou</button> ` : ''}<button class="btn sm danger" data-act="admTreu" data-id="${esc(u.user_id)}">${u.user_id === me ? 'Surt de l\'empresa' : 'Treu'}</button></td></tr>`).join('')}
+    <td style="white-space:nowrap">${gestiona && !u.acceptat ? `<button class="btn sm" data-act="admEnllac" data-id="${esc(u.user_id)}" data-c="${esc(u.correu)}">Enllaç nou</button> ` : ''}${u.user_id === me || (gestiona && (potGer || u.rol !== 'gerent')) ? `<button class="btn sm danger" data-act="admTreu" data-id="${esc(u.user_id)}">${u.user_id === me ? 'Surt de l\'empresa' : 'Treu'}</button>` : ''}</td></tr>`).join('')}
   </tbody></table></div></section>`;
 }
 
@@ -319,7 +330,15 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('change', async (e) => {
   const t = e.target, o = OB(); if (!o) return;
   try {
-    if (t.dataset.admrol) { await o.rpc('obrador_canvia_rol', { p_empresa: o.empresa, p_user: t.dataset.admrol, p_rol: t.value }); toast('Rol canviat.'); if (t.dataset.admrol === (ME && ME.id)) location.reload(); }
+    if (t.dataset.admnom) {
+      const nou = t.value.trim(), abans = t.dataset.abans; if (!nou || nou === abans) { t.value = abans; return; }
+      await o.rpc('obrador_reanomena', { p_empresa: o.empresa, p_user: t.dataset.admnom, p_nom: nou });
+      // Les obres on constava amb el nom antic passen al nom nou (els caps es relacionen amb les obres pel nom).
+      const camps = ['capArea', 'capGrup', 'cap', 'capProd', 'encObra', 'admObra'], n = (x) => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      let k = 0; for (const ob of S.obres) { const c = camps.filter((f) => n(ob[f]) === n(abans)); if (!c.length) continue; const { id, ...d } = ob; c.forEach((f) => { d[f] = nou; }); try { await save('obres', id, d); k++; } catch (x) { /* save ja avisa */ } }
+      toast(`Nom canviat${k ? ` i actualitzat a ${k} ${k === 1 ? 'obra' : 'obres'}` : ''}. Es veurà a tot arreu la propera vegada que entrin.`); ADM.usuaris = null; paint();
+    }
+    else if (t.dataset.admrol) { await o.rpc('obrador_canvia_rol', { p_empresa: o.empresa, p_user: t.dataset.admrol, p_rol: t.value }); toast('Rol canviat.'); if (t.dataset.admrol === (ME && ME.id)) location.reload(); else { ADM.usuaris = null; paint(); } }
     else if (t.dataset.platest) { await o.rpc('obrador_plataforma_canvia', { p_empresa: t.dataset.platest, p_estat: t.value, p_pla: null }); toast('Estat canviat.'); ADM.plat = null; paint(); }
     else if (t.dataset.platpla) { await o.rpc('obrador_plataforma_canvia', { p_empresa: t.dataset.platpla, p_estat: null, p_pla: t.value }); toast('Pla canviat.'); }
   } catch (x) { toast(errTxt(x)); ADM.usuaris = null; ADM.plat = null; paint(); }
