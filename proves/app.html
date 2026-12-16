@@ -102,6 +102,16 @@ if (new URLSearchParams(location.search).has('equip')) {
 }
 window.FILES = files; window.CRIDES = []; window.PUJATS = {}; window.ROL = new URLSearchParams(location.search).get('rol') || 'gerent'; window.SUPER = true; window.ACCEPTAT = new URLSearchParams(location.search).has('nou') ? null : '2026-01-01';
 window.EMPRESES = [{ id: 'e1', nom: 'Empresa de Prova SL' }].concat(new URLSearchParams(location.search).has('dues') ? [{ id: 'e2', nom: 'Segona SL' }] : []);
+// ?ute: l'obra o2 és en UTE (80 %); la UTE és una empresa més (e3) i Plataforma la mostra sota l'empresa principal
+window.UTE = new URLSearchParams(location.search).has('ute');
+if (window.UTE) {
+  try { if (!localStorage.getItem('obrador-empresa')) localStorage.setItem('obrador-empresa', 'e1'); } catch (e) {}
+  window.EMPRESES.push({ id: 'e3', nom: 'UTE Prova' });
+  window.UTE_DOCS = [...files.values()].filter((f) => f.dades && (f.id === 'o2' && f.coleccio === 'obres' || f.dades.obraId === 'o2')).map((f) => ({ c: f.coleccio, id: f.id, d: JSON.parse(JSON.stringify(f.dades)) }));
+  posa('certificacions', 'cu1', { obraId: 'o2', num: 1, origen: 30000, estat: 'Conformada' }); window.UTE_DOCS.push({ c: 'certificacions', id: 'cu1', d: { obraId: 'o2', num: 1, origen: 30000, estat: 'Conformada' } });
+  [...files.keys()].forEach((k) => { const f = files.get(k); if (f.dades && f.dades.obraId === 'o2') files.delete(k); });
+  files.get('obres/o2').dades.ute = { empresa: 'e3', nom: 'UTE Prova', pct: 80 };
+}
 // IA: comparatiu amb dues ofertes en PDF i respostes simulades del servidor «obrador-ia» (window.IA_RESP[tasca])
 posa('fitxers', 'fo1', { nom: 'Oferta Façanes Nord.pdf', owner: 'o2', carpeta: '09 Compres i factures', versions: [{ asset: 'as-o1', nom: 'Oferta Façanes Nord.pdf', tipus: 'application/pdf', mida: 10, data: dia(-2) }] });
 posa('fitxers', 'fo2', { nom: 'Oferta Estucats Sud.pdf', owner: 'o2', carpeta: '09 Compres i factures', versions: [{ asset: 'as-o2', nom: 'Oferta Estucats Sud.pdf', tipus: 'application/pdf', mida: 10, data: dia(-2) }] });
@@ -127,7 +137,9 @@ window.fetch = async (u, o = {}) => {
   if (p === '/rest/v1/rpc/obrador_accepta') { window.ACCEPTAT = '2026-12-12'; return new Response(null, { status: 204 }); }
   if (p === '/rest/v1/rpc/obrador_copies') return js([{ dia: '2026-12-11', docs: files.size, mida: 40960 }]);
   if (p === '/rest/v1/rpc/obrador_esborrats') return js([{ n: 7, coleccio: 'obres', id: 'ox', dades: { codi: '10009', nom: 'Obra esborrada' }, qui: uid, quan: '2026-12-10T10:00:00Z' }]);
-  if (p === '/rest/v1/rpc/obrador_plataforma') return js(window.EMPRESES.map((e) => ({ id: e.id, nom: e.nom, nif: 'B0', pla: 'prova', estat: 'activa', baixa_sol: null, creat: '2026-01-01', membres: 2, docs: 10, darrer: '2026-12-11' })));
+  if (p === '/rest/v1/rpc/obrador_plataforma') return js(window.EMPRESES.map((e) => ({ id: e.id, nom: e.nom, nif: 'B0', pla: e.id === 'e3' ? 'inclosa' : 'prova', estat: 'activa', baixa_sol: null, creat: '2026-01-01', membres: 2, docs: 10, darrer: '2026-12-11',
+    tipus: e.id === 'e3' ? 'ute' : 'empresa', mare_id: e.id === 'e3' ? 'e1' : null, socis: e.id === 'e3' ? [{ nom: 'Empresa de Prova SL', nif: 'B0', pct: 80, principal: true }, { nom: 'Sòcia SA', nif: 'A1', pct: 20, principal: false }] : [], fi_prevista: null })));
+  if (p === '/rest/v1/rpc/obrador_ute_dades') return js(window.UTE ? [{ id: 'e3', nom: 'UTE Prova', nif: 'U1', estat: 'activa', pct: 80, socis: [], docs: window.UTE_DOCS }] : []);
   if (p.startsWith('/rest/v1/rpc/')) return new Response(null, { status: 204 });
   if (p === '/functions/v1/obrador-ia') { window.IA_CRIDES.push(b); const r = window.IA_RESP[b.tasca]; await new Promise((ok) => setTimeout(ok, 300)); return new Response('   ' + JSON.stringify(r ? { ok: true, resultat: typeof r === 'function' ? r(b) : r } : { ok: false, error: 'Sense resposta de prova.' })); }
   if (p.startsWith('/functions/v1/')) { window.CRIDES.push(JSON.stringify(b)); return js({ user_id: 'u2', token: 'abc123', tipus: 'invite', empresa: 'e9' }); }
