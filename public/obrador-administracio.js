@@ -301,13 +301,13 @@ viewHtml = function (r) {
 };
 
 /* Fitxa de l'obra: pestanya Peticions, botó «Nova petició» i, per a l'administratiu, només les pestanyes d'administració en consulta. */
-const TABS_ADM = ['certificacions', 'emeses', 'ofertes', 'comandes', 'factures', 'proformes', 'peticions', 'docs'];
-const TABS_RO = ['certificacions', 'ofertes', 'comandes', 'proformes'];
+const TABS_ADM = ['resum', 'certificacions', 'emeses', 'ofertes', 'comandes', 'proformes', 'factures', 'peticions', 'docs'];
+const TABS_RO = ['resum', 'certificacions', 'ofertes', 'comandes', 'proformes'];
 const TABS_NOMES_ADM = ['emeses', 'factures'];
 const _obraAdm = obraHtml;
 obraHtml = function (id) {
   const adm = esAdm(), enc = rolAra() === 'encarregat' || rolAra() === 'rrhh';
-  if (adm && !TABS_ADM.includes(V.obraTab)) V.obraTab = 'factures';
+  if (adm && !TABS_ADM.includes(V.obraTab)) V.obraTab = 'resum';
   // Facturació i Factures de l'obra són exclusives de l'administratiu/va.
   if (!adm && TABS_NOMES_ADM.includes(V.obraTab)) V.obraTab = 'resum';
   let h; const cw = CANWRITE;
@@ -315,14 +315,17 @@ obraHtml = function (id) {
   try { h = _obraAdm(id); } finally { CANWRITE = cw; }
   if (!enc) {
     const np = S.peticions.filter((p) => p.obraId === id && p.estat !== 'Resolta').length;
-    h = h.replace(/(<button role="tab"[^>]*data-v="proformes">[^<]*<\/button>)/, `$1<button role="tab" aria-selected="${V.obraTab === 'peticions'}" class="${V.obraTab === 'peticions' ? 'on' : ''}" data-act="otab" data-v="peticions">Peticions${np ? ` <span class="code">${np}</span>` : ''}</button>`);
+    h = h.replace(adm ? /(<button role="tab"[^>]*data-v="factures">[^<]*<\/button>)/ : /(<button role="tab"[^>]*data-v="proformes">[^<]*<\/button>)/, `$1<button role="tab" aria-selected="${V.obraTab === 'peticions'}" class="${V.obraTab === 'peticions' ? 'on' : ''}" data-act="otab" data-v="peticions">Peticions${np ? ` <span class="code">${np}</span>` : ''}</button>`);
     if (CANWRITE) h = h.replace(/(<\/div>\s*<div class="kpis">)/, `<button class="btn" data-act="new" data-mk="peticions" data-def='${esc(JSON.stringify({ obraId: id }))}'>+ Nova petició</button>$1`);
   }
   if (!adm) h = h.replace(/<button role="tab"[^>]*data-v="([a-z]+)">[\s\S]*?<\/button>/g, (m, k) => TABS_NOMES_ADM.includes(k) ? '' : m);
   if (adm) {
     h = h.replace(/<button role="tab"[^>]*data-v="([a-z]+)">[\s\S]*?<\/button>/g, (m, k) => TABS_ADM.includes(k) ? m : '')
       .replace(/<div class="kpi"><div class="l">Marge net[\s\S]*?<\/div><\/div>/, '').replace(/<div class="kpi"><div class="l">Cost real[\s\S]*?<\/div><\/div>/, '')
-      .replace(/<button class="btn" data-act="edit" data-mk="obres"[^>]*>[^<]*<\/button>/, '');
+      .replace(/<button class="btn" data-act="edit" data-mk="obres"[^>]*>[^<]*<\/button>/, '')
+      // Al Resum, l'administratiu/va no veu costos ni marges.
+      .replace(/<section class="panel" style="margin-bottom:16px"><h2>Detalls econòmics[\s\S]*?<\/section>(?=<div class="grid2">)/, '')
+      .replace(/<dt>Cost directe<\/dt>[\s\S]*?<dt>Cost indirecte<\/dt><dd[^>]*>[^<]*<\/dd>/, '');
   }
   return h;
 };
