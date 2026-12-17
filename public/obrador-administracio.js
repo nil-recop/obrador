@@ -303,10 +303,13 @@ viewHtml = function (r) {
 /* Fitxa de l'obra: pestanya Peticions, botó «Nova petició» i, per a l'administratiu, només les pestanyes d'administració en consulta. */
 const TABS_ADM = ['certificacions', 'emeses', 'ofertes', 'comandes', 'factures', 'proformes', 'peticions', 'docs'];
 const TABS_RO = ['certificacions', 'ofertes', 'comandes', 'proformes'];
+const TABS_NOMES_ADM = ['emeses', 'factures'];
 const _obraAdm = obraHtml;
 obraHtml = function (id) {
   const adm = esAdm(), enc = rolAra() === 'encarregat' || rolAra() === 'rrhh';
   if (adm && !TABS_ADM.includes(V.obraTab)) V.obraTab = 'factures';
+  // Facturació i Factures de l'obra són exclusives de l'administratiu/va.
+  if (!adm && TABS_NOMES_ADM.includes(V.obraTab)) V.obraTab = 'resum';
   let h; const cw = CANWRITE;
   if (adm && TABS_RO.includes(V.obraTab)) CANWRITE = false;
   try { h = _obraAdm(id); } finally { CANWRITE = cw; }
@@ -315,6 +318,7 @@ obraHtml = function (id) {
     h = h.replace(/(<button role="tab"[^>]*data-v="proformes">[^<]*<\/button>)/, `$1<button role="tab" aria-selected="${V.obraTab === 'peticions'}" class="${V.obraTab === 'peticions' ? 'on' : ''}" data-act="otab" data-v="peticions">Peticions${np ? ` <span class="code">${np}</span>` : ''}</button>`);
     if (CANWRITE) h = h.replace(/(<\/div>\s*<div class="kpis">)/, `<button class="btn" data-act="new" data-mk="peticions" data-def='${esc(JSON.stringify({ obraId: id }))}'>+ Nova petició</button>$1`);
   }
+  if (!adm) h = h.replace(/<button role="tab"[^>]*data-v="([a-z]+)">[\s\S]*?<\/button>/g, (m, k) => TABS_NOMES_ADM.includes(k) ? '' : m);
   if (adm) {
     h = h.replace(/<button role="tab"[^>]*data-v="([a-z]+)">[\s\S]*?<\/button>/g, (m, k) => TABS_ADM.includes(k) ? m : '')
       .replace(/<div class="kpi"><div class="l">Marge net[\s\S]*?<\/div><\/div>/, '').replace(/<div class="kpi"><div class="l">Cost real[\s\S]*?<\/div><\/div>/, '')

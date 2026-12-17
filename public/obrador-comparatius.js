@@ -346,7 +346,7 @@ async function cpComanda() {
   const d = CP.d, c = cpCalc(d), p = c.adj; if (!p) return;
   const id = newId('co'), num = nextCode('comandes');
   const det = d.linies.map((l) => { const y = c.l[l.id].imp[p.id]; return `${l.codi ? l.codi + ' ' : ''}${String(l.desc || '').slice(0, 60)}: ${y.v.t || (y.i == null ? '—' : fmtM(y.i))}`; }).join('\n');
-  try { await save('comandes', id, { num, obraId: d.obraId, proveidor: p.nom || '', nif: p.nif || '', tipus: d.tipus || 'Subcontracta', concepte: d.nom, import: c.impAdj, estat: 'Aprovada', data: today(), comparatiuId: CP.id, notes: `Comparatiu ${d.num}.${p.pagTipus ? ` Pagament: ${p.pagTipus} ${p.pagDies || ''}.` : ''}${p.ret ? ` Retenció ${p.ret}%.` : ''}\n${det}` }); } catch (e) { return; }
+  try { await save('comandes', id, { num, obraId: d.obraId, proveidor: p.nom || '', nif: p.nif || '', tipus: d.tipus || 'Subcontracta', concepte: d.nom, import: c.impAdj, estat: 'Aprovada', data: today(), comparatiuId: CP.id, imputacions: impCompra({ obraId: d.obraId, comparatiuId: CP.id }), notes: `Comparatiu ${d.num}.${p.pagTipus ? ` Pagament: ${p.pagTipus} ${p.pagDies || ''}.` : ''}${p.ret ? ` Retenció ${p.ret}%.` : ''}\n${det}` }); } catch (e) { return; }
   const { id: _, ...s } = S.ofertes.find((x) => x.id === CP.id);
   try { await save('ofertes', CP.id, { ...s, comandaId: id, estat: 'Adjudicat' }); } catch (e) { return; }
   CP.d.comandaId = id; CP.d.estat = 'Adjudicat';

@@ -4,10 +4,10 @@
    El que no es reparteix queda sense imputar. */
 let FI = null; // repartiment del registre obert: [{tp, v, t}] (t = text de l'import o «50%»)
 /* Registres que s'imputen: factures rebudes, parts diaris i parts mensuals. base = cost que es reparteix */
-const IMK = { factures: { base: (e) => +e.base.value || 0, actiu: (e) => e.sentit.value === 'Rebuda', camps: ['base'] }, parts: { base: (e) => r2((+e.hores.value || 0) * (+e.preuHora.value || 0) + (+e.dietes.value || 0) + (+e.desplacament.value || 0)), actiu: () => true, camps: ['hores', 'preuHora', 'dietes', 'desplacament'] }, partsMes: { base: (e) => r2((+e.import.value || 0) + (+e.dietes.value || 0) + (+e.desplacament.value || 0)), actiu: () => true, camps: ['import', 'dietes', 'desplacament'] } };
+const IMK = { comandes: { base: (e) => +e.import.value || 0, actiu: () => true, camps: ['import'] }, factures: { base: (e) => +e.base.value || 0, actiu: (e) => e.sentit.value === 'Rebuda', camps: ['base'] }, parts: { base: (e) => r2((+e.hores.value || 0) * (+e.preuHora.value || 0) + (+e.dietes.value || 0) + (+e.desplacament.value || 0)), actiu: () => true, camps: ['hores', 'preuHora', 'dietes', 'desplacament'] }, partsMes: { base: (e) => r2((+e.import.value || 0) + (+e.dietes.value || 0) + (+e.desplacament.value || 0)), actiu: () => true, camps: ['import', 'dietes', 'desplacament'] } };
 const impFm = () => { const fm = $('#frm'); return fm && IMK[fm.dataset.mk] ? fm : null; };
 const impBase = (fm) => IMK[fm.dataset.mk].base(fm.elements);
-const impCost = (mk, r) => (mk === 'factures' ? +r.base || 0 : mk === 'parts' ? costPart(r) : pmCost(r));
+const impCost = (mk, r) => (mk === 'comandes' ? +r.import || 0 : mk === 'factures' ? +r.base || 0 : mk === 'parts' ? costPart(r) : pmCost(r));
 const IMP_TP = [['p', 'Partida'], ['conj', 'Conjunt de partides'], ['cap', 'Capítol'], ['ind', 'Industrial']];
 const impPartides = (oid) => ordItems(oid, [...S.partides.filter((p) => p.obraId === oid).map((p) => ({ mk: 'partides', p })), ...S.modificats.filter((p) => p.obraId === oid && p.codi != null).map((p) => ({ mk: 'modificats', p }))]);
 const impVal = (t, base) => { const s = String(t || '').trim(); if (!s) return 0; if (s.endsWith('%')) { const n = nv(s.slice(0, -1)); return isNaN(n) ? NaN : r2(base * n / 100); } return nv(s); };
@@ -30,16 +30,41 @@ function impReparteix(ps, imp) {
   const t = s(w); let resta = r2(imp);
   return ps.map((p, i) => { const v = i === ps.length - 1 ? resta : r2(imp * w[i] / t); resta = r2(resta - v); return { id: p.id, v }; });
 }
-/* Imports per partida, de totes les factures; es torna a calcular quan canvien les dades */
+/* Compres: el seu repartiment; si no en té i ve d'un comparatiu adjudicat, el de les línies del comparatiu (cada línia, a la seva partida) */
+function impCompra(c) {
+  if (!c) return [];
+  if ((c.imputacions || []).length) return c.imputacions;
+  const d = c.comparatiuId && S.ofertes.find((x) => x.id === c.comparatiuId);
+  if (!d || !d.adj || !Array.isArray(d.linies) || typeof cpCalc !== 'function') return [];
+  const k = cpCalc(d), ok = new Set(impPartides(c.obraId).map((x) => x.p.id)), m = new Map();
+  d.linies.forEach((l) => { const y = k.l[l.id] && k.l[l.id].imp[d.adj]; if (l.pid && ok.has(l.pid) && y && y.i) m.set(l.pid, r2((m.get(l.pid) || 0) + y.i)); });
+  return [...m].map(([v, i]) => ({ tp: 'p', v, import: i }));
+}
+/* Línies del formulari a partir del repartiment d'una compra: en imports (la compra) o en percentatges (una factura o proforma seva) */
+const impDeCompra = (c, pct) => { const b = +c.import || 0; return impCompra(c).map((r) => ({ tp: impTp(r), v: r.tp ? r.v : r.id, t: pct ? (b ? fmtN(r2(r.import / b * 100)) + '%' : '') : fmtN(r.import) })).filter((x) => x.t); };
+/* Imports per partida, de totes les factures, compres i parts; es torna a calcular quan canvien les dades.
+   Una compra compta per partides com al cost de l'obra: el facturat, per les factures (amb el seu repartiment o, si no en tenen, el de la compra);
+   les proformes enviades, pel de la compra; i el que queda pendent, per la compra mateixa. */
 let IMPCAU = { k: null, m: new Map() };
 function impMapa() {
-  const k = [S.factures, S.partides, S.modificats, S.parts, S.partsMes];
+  const k = [S.factures, S.partides, S.modificats, S.parts, S.partsMes, S.comandes, S.ofertes, S.proformes];
   if (IMPCAU.k && k.every((x, i) => x === IMPCAU.k[i])) return IMPCAU.m;
   const m = new Map();
-  const regs = [...S.factures.filter((f) => f.sentit === 'Rebuda' && f.estat !== 'Esborrany').map((f) => ['factures', f]), ...S.parts.map((p) => ['parts', p]), ...(S.partsMes || []).map((p) => ['partsMes', p])];
-  regs.filter(([, f]) => (f.imputacions || []).length).forEach(([mk, f]) => f.imputacions.forEach((r) => impReparteix(impDesti(f.obraId, r), +r.import || 0).forEach(({ id, v }) => {
-    const a = m.get(id) || []; a.push({ mk, f, v }); m.set(id, a);
-  })));
+  const posa = (mk, f, imps, q, via) => imps.forEach((r) => impReparteix(impDesti(f.obraId, r), r2((+r.import || 0) * q)).forEach(({ id, v }) => {
+    const a = m.get(id) || []; a.push({ mk, f, v, via }); m.set(id, a);
+  }));
+  const deCompra = (mk, f, c, imp) => { const b = +c.import || 0; if (b && imp) posa(mk, f, impCompra(c), imp / b, c); };
+  S.factures.filter((f) => f.sentit === 'Rebuda' && f.estat !== 'Esborrany').forEach((f) => {
+    if ((f.imputacions || []).length) posa('factures', f, f.imputacions, 1);
+    else { const c = comandaDe(f); if (c) deCompra('factures', f, c, +f.base || 0); }
+  });
+  [...S.parts.map((p) => ['parts', p]), ...(S.partsMes || []).map((p) => ['partsMes', p])].forEach(([mk, f]) => posa(mk, f, f.imputacions || [], 1));
+  const pfs = (S.proformes || []).filter(pfPendent);
+  pfs.forEach((p) => { const c = p.comandaId && S.comandes.find((x) => x.id === p.comandaId && x.obraId === p.obraId); if (c) deCompra('proformes', p, c, pfBase(p)); });
+  S.comandes.filter((c) => !['Esborrany', 'Cancel·lada'].includes(c.estat)).forEach((c) => {
+    const fac = facturatCom(c), pp = sum(pfs.filter((p) => p.comandaId === c.id && p.obraId === c.obraId), pfBase);
+    deCompra('comandes', c, c, fac && c.estat === 'Tancada' ? 0 : Math.max(0, (+c.import || 0) - fac - pp));
+  });
   IMPCAU = { k, m }; return m;
 }
 imputatA = (id) => r2(sum(impMapa().get(id) || [], (x) => x.v));
@@ -76,7 +101,7 @@ function impHtml() {
   const e = fm.elements, oid = e.obraId.value, dis = CANWRITE ? '' : 'disabled';
   if (!IMK[fm.dataset.mk].actiu(e) || !oid) return '';
   if (!impPartides(oid).length) return '<div class="small">Aquesta obra encara no té partides per imputar-hi aquest cost.</div>';
-  return `<div><b>Imputació a partides</b><div class="small" style="margin:2px 0 6px">Reparteix `+(fm.dataset.mk === 'factures' ? 'la base imposable' : 'el cost del part')+`. Cada línia pot anar a una partida, a un conjunt de partides, a un capítol o a un industrial; si toca diverses partides, es reparteix segons el seu cost previst. Import o percentatge (per exemple 40%).</div>
+  return `<div><b>Imputació a partides</b><div class="small" style="margin:2px 0 6px">Reparteix `+(fm.dataset.mk === 'factures' ? 'la base imposable' : fm.dataset.mk === 'comandes' ? 'l\'import de la compra (el que es factura passa al cost de cada partida amb les factures; si la factura no té repartiment propi, agafa aquest)' : 'el cost del part')+`. Cada línia pot anar a una partida, a un conjunt de partides, a un capítol o a un industrial; si toca diverses partides, es reparteix segons el seu cost previst. Import o percentatge (per exemple 40%).</div>
   ${FI.map((r, i) => `<div style="display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 110px auto;gap:6px;margin-bottom:8px;align-items:start" data-imp="${i}"><select class="ed txt" data-impk="tp" aria-label="Imputa a" ${dis}>${IMP_TP.map(([k, l]) => `<option value="${k}" ${k === impTp(r) ? 'selected' : ''}>${l}</option>`).join('')}</select><div>${impSel(oid, r, i, dis)}<div class="small" data-impn></div></div><input class="ed" data-col="imp" data-impk="t" inputmode="decimal" aria-label="Import imputat" value="${esc(r.t)}" ${dis}>${CANWRITE ? `<button class="btn sm" type="button" data-act="impTreu" data-i="${i}" aria-label="Treu la línia">×</button>` : '<span></span>'}</div>`).join('')}
   ${CANWRITE ? '<button class="btn sm" type="button" data-act="impAfegeix">+ Línia</button> <button class="btn sm" type="button" data-act="impResta">Imputa la resta a l\'última</button>' : ''}<div class="small" id="imp-tot" style="margin-top:6px"></div></div>`;
 }
@@ -96,11 +121,14 @@ function impTot() {
 const _openImp2 = openForm;
 openForm = function (mk, id, def) {
   _openImp2(mk, id, def);
-  if (IMK[mk] && $('#frm')) { const f = id && S[mk].find((x) => x.id === id); FI = ((f && f.imputacions) || []).map((r) => ({ tp: impTp(r), v: r.tp ? r.v : r.id, t: fmtN(r.import) })); if (!FI.length) FI.push({ tp: 'p', v: '', t: '' }); impPinta(); }
+  if (IMK[mk] && $('#frm')) { const f = id && S[mk].find((x) => x.id === id); FI = ((f && f.imputacions) || []).map((r) => ({ tp: impTp(r), v: r.tp ? r.v : r.id, t: fmtN(r.import) }));
+    if (!FI.length && mk === 'comandes' && f) FI = impDeCompra(f);
+    if (!FI.length && mk === 'factures' && f && comandaDe(f)) FI = impDeCompra(comandaDe(f), 1);
+    if (!FI.length) FI.push({ tp: 'p', v: '', t: '' }); impPinta(); }
   if (mk === 'partides' || mk === 'modificats') indLlista();
   if ((mk === 'partides' || mk === 'modificats') && id) {
     const fs = impMapa().get(id) || [], b = $('#drawerHost .body'), p = S[mk].find((x) => x.id === id);
-    if (b) b.insertAdjacentHTML('beforeend', `<div><b>Cost real</b><div class="small" style="margin:2px 0 6px">Factures i parts imputats ${fmtM(imputatA(id))} + altres costos ${fmtM(p.costReal)} = <b>${fmtM(costRealDe(p))}</b></div>${fs.length ? `<div class="tw"><table><thead><tr><th>Document</th><th>Empresa o persona</th><th class="num">Imputat</th></tr></thead><tbody>${fs.map(({ mk, f, v }) => `<tr data-act="edit" data-mk="${mk}" data-id="${esc(f.id)}"><td>${esc(mk === 'factures' ? f.num || '' : mk === 'parts' ? 'Part ' + fmtD(f.data) : 'Part mensual ' + (f.mes || ''))}</td><td>${esc(mk === 'factures' ? f.tercer || '' : f.treballador || '')}</td><td class="num">${fmtM(v)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="muted small">Res imputat.</div>'}</div>`);
+    if (b) b.insertAdjacentHTML('beforeend', `<div><b>Cost real</b><div class="small" style="margin:2px 0 6px">Compres, factures i parts imputats ${fmtM(imputatA(id))} + altres costos ${fmtM(p.costReal)} = <b>${fmtM(costRealDe(p))}</b></div>${fs.length ? `<div class="tw"><table><thead><tr><th>Document</th><th>Empresa o persona</th><th class="num">Imputat</th></tr></thead><tbody>${fs.map(({ mk, f, v, via }) => `<tr data-act="edit" data-mk="${mk === 'proformes' ? 'comandes' : mk}" data-id="${esc(mk === 'proformes' ? via.id : f.id)}"><td>${esc(mk === 'factures' ? f.num || '' : mk === 'comandes' ? 'Compra ' + (f.num || '') : mk === 'proformes' ? 'Proforma ' + (f.num || '') : mk === 'parts' ? 'Part ' + fmtD(f.data) : 'Part mensual ' + (f.mes || ''))}${mk === 'comandes' ? '<span class="l2">Pendent de facturar</span>' : via ? `<span class="l2">Repartiment de la compra ${esc(via.num || '')}</span>` : ''}</td><td>${esc(mk === 'factures' ? f.tercer || '' : mk === 'comandes' || mk === 'proformes' ? f.proveidor || '' : f.treballador || '')}</td><td class="num">${fmtM(v)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="muted small">Res imputat.</div>'}</div>`);
   }
 };
 document.addEventListener('change', (e) => { if (e.target.id === 'fld-obraId') indLlista(); });
@@ -137,7 +165,7 @@ document.addEventListener('input', (e) => {
     if (t.dataset.impk === 'v') { r.v = t.multiple ? [...t.selectedOptions].map((o) => o.value) : t.value; if (t.multiple) { const n = t.parentElement.querySelector('.small'); if (n) n.textContent = `Ctrl o Maj per triar-ne diverses · ${r.v.length} triades`; } }
     else r.t = t.value;
     impTot();
-  } else if (t.closest && t.closest('#frm') && impFm() && FI) { if (['obraId', 'sentit'].includes(t.name)) { if (t.name === 'obraId') FI = [{ tp: 'p', v: '', t: '' }]; impPinta(); } else if (IMK[$('#frm').dataset.mk].camps.includes(t.name)) impTot(); }
+  } else if (t.closest && t.closest('#frm') && impFm() && FI) { if (t.name === 'comandaId' && FI.every(impBuit)) { const c = S.comandes.find((x) => x.id === t.value); FI = c ? impDeCompra(c, 1) : []; if (!FI.length) FI.push({ tp: 'p', v: '', t: '' }); impPinta(); } else if (['obraId', 'sentit'].includes(t.name)) { if (t.name === 'obraId') FI = [{ tp: 'p', v: '', t: '' }]; impPinta(); } else if (IMK[$('#frm').dataset.mk].camps.includes(t.name)) impTot(); }
 });
 document.addEventListener('change', (e) => { const t = e.target; if (t.dataset.impk === 't' && FI) { const v = String(t.value).trim(); if (v && !v.endsWith('%') && !isNaN(nv(v))) t.value = fmtN(nv(v)); } });
 document.addEventListener('click', (e) => {
@@ -151,3 +179,4 @@ const impCol = (mk) => ({ l: 'Imputació', f: (o) => { const n = (o.imputacions 
 M.factures.cols.splice(M.factures.cols.length - 1, 0, impCol('factures'));
 M.parts.cols.splice(M.parts.cols.length - 1, 0, impCol('parts'));
 M.partsMes.cols.push(impCol('partsMes'));
+M.comandes.cols.splice(M.comandes.cols.indexOf('estat'), 0, { l: 'Partides', f: (o) => { const im = impCompra(o), s = sum(im, (i) => +i.import), b = +o.import || 0; return im.length ? `${im.length} ${im.length === 1 ? 'línia' : 'línies'} · ${b ? fmtN(s / b * 100) + '%' : fmtM(s)}${(o.imputacions || []).length ? '' : '<span class="l2">del comparatiu</span>'}` : '<span class="muted">—</span>'; } });
