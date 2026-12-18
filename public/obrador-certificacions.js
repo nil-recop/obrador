@@ -54,7 +54,7 @@ function certOmple(oid, d, id, tot) {
   const prev = certAnt(oid, d.num, id), pl = prev && prev.linies, vells = new Map((d.linies || []).map((l) => [l.id, l]));
   d.linies = certItems(oid).map(({ mk, p }) => {
     const v = vells.get(p.id), pa = pl && pl.find((l) => l.id === p.id);
-    const l = { id: p.id, mk, codi: p.codi || '', desc: p.descripcio || '', ut: p.unitat || '', cap: p.capitol || '', am: +p.amidament || 0, pv: +p.preuVenda || 0 };
+    const l = { id: p.id, mk, codi: p.codi || '', desc: p.descripcio || '', ut: p.unitat || '', cap: p.capitol || '', am: amV(p), pv: +p.preuVenda || 0 };
     l.ant = pl ? (pa ? +pa.or : 0) : v && v.manA ? v.ant : prev ? finsA(p, d.mes, false) : 0;
     l.or = !tot && v && v.man ? v.or : finsA(p, d.mes, true);
     if (!pl && v && v.manA) l.manA = 1;

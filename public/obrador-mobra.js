@@ -7,7 +7,7 @@
    Una imputació feta a mà al part sempre mana. */
 const MO_TP = [['p', 'Partida'], ['cap', 'Capítol'], ['ind', 'Industrial']];
 const SENSE_CC = '_';
-const horesPrev = (p) => (+p.horesUnit || 0) * (+p.amidament || 0);
+const horesPrev = (p) => (+p.horesUnit || 0) * amV(p);
 const ccNom = (c) => (c && c.nom) || 'Centre de cost sense nom a RèCOP';
 /* Centres de cost d'una obra: els de RèCOP i els que surten als parts */
 function centresObra(oid) {

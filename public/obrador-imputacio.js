@@ -26,7 +26,7 @@ function impDesti(oid, r) {
 function impReparteix(ps, imp) {
   if (!ps.length) return [];
   const pes = (f) => ps.map((p) => Math.max(0, f(p))), s = (a) => a.reduce((x, y) => x + y, 0);
-  let w = pes((p) => (+p.amidament || 0) * (+p.costUnit || 0)); if (!s(w)) w = pes((p) => (+p.amidament || 0) * (+p.preuVenda || 0)); if (!s(w)) w = ps.map(() => 1);
+  let w = pes((p) => amV(p) * (+p.costUnit || 0)); if (!s(w)) w = pes((p) => amV(p) * (+p.preuVenda || 0)); if (!s(w)) w = ps.map(() => 1);
   const t = s(w); let resta = r2(imp);
   return ps.map((p, i) => { const v = i === ps.length - 1 ? resta : r2(imp * w[i] / t); resta = r2(resta - v); return { id: p.id, v }; });
 }

@@ -105,7 +105,7 @@ function faSubPreu(p) { // preu adjudicat a la subcontracta, dels comparatius
 }
 function faPreuFila({ mk, p }) {
   const ex = +p.executat || 0, cr = costRealDe(p), sub = faSubPreu(p);
-  return { mk, p, am: +p.amidament || 0, pv: +p.preuVenda || 0, cu: +p.costUnit || 0, cr: ex > 0 && cr > 0 ? cr / ex : null, sub: sub ? sub.v : null, any: faAny(p) };
+  return { mk, p, am: amV(p), pv: +p.preuVenda || 0, cu: +p.costUnit || 0, cr: ex > 0 && cr > 0 ? cr / ex : null, sub: sub ? sub.v : null, any: faAny(p) };
 }
 function faStats(fs, k) {
   const v = fs.filter((f) => f[k] != null && f[k] > 0); if (!v.length) return null;
@@ -147,7 +147,7 @@ const faObraSel = () => `<select id="fa-obra" aria-label="Obra"><option value=""
 function faRendHtml() {
   const gs = faRendiments(FA.obra);
   const files = gs.map((a) => {
-    const rr = faRend(a.q, a.h), pr = +a.t.rend || null, ob = FA.obert === a.t.nom, u = esc(a.t.unitat || 'ud');
+    const rr = faRend(a.q, a.h), pr = +a.t.rend || null, ob = FA.obert === a.t.nom, u = esc(a.t.unitat || 'ut');
     const dif = rr && pr ? (rr / pr - 1) * 100 : null;
     let h = `<tr data-act="faObre" data-k="${esc(a.t.nom)}" style="cursor:pointer"><td class="t-main">${ob ? '▾' : '▸'} ${esc(a.t.nom)}</td><td class="num">${fmtN(a.q)} ${u}</td><td class="num">${fmtN(a.h, 1)}</td><td class="num"><b>${fmtR(rr)}</b> ${u}/h</td><td class="num">${pr ? fmtR(pr) + ' ' + u + '/h' : '—'}</td><td class="num" style="color:${dif == null ? 'inherit' : dif < -5 ? 'var(--bad)' : dif > 5 ? 'var(--ok)' : 'inherit'}">${dif == null ? '—' : (dif > 0 ? '+' : '') + fmtN(dif, 0) + '%'}</td><td class="num">${a.obres.size}</td><td class="num">${a.pend ? fmtN(a.pend, 1) + ' h' : '—'}</td></tr>`;
     if (ob) {
@@ -230,7 +230,7 @@ openForm = function (mk, id, def) {
   if ((mk === 'partides' || mk === 'modificats') && id) {
     const p = S[mk].find((x) => x.id === id), b = $('#drawerHost .body'); if (!p || !b) return;
     const t = faTipus(p), r = faPartida(p); if (!r.hTot && !t) return;
-    const u = esc(p.unitat || 'ud'), rr = faRend(r.q, r.h);
+    const u = esc(p.unitat || 'ut'), rr = faRend(r.q, r.h);
     b.insertAdjacentHTML('beforeend', `<div><b>Rendiment</b><div class="small" style="margin:2px 0 6px">${t ? `Tipus de feina: <b>${esc(t.nom)}</b>${p.plantilla ? '' : ' (per la descripció)'} · ` : ''}${r.hTot ? `${fmtN(r.hTot, 1)} h directes imputades · rendiment real <b>${fmtR(rr)} ${u}/h</b>${r.pend ? ` · ${fmtN(r.pend, 1)} h pendents de mesurar` : ''}` : 'Encara no hi ha hores imputades.'}${+p.horesUnit > 0 ? ` · pressupost ${fmtR(1 / +p.horesUnit)} ${u}/h` : t && +t.rend ? ` · previst ${fmtR(+t.rend)} ${u}/h` : ''}</div></div>`);
   }
 };

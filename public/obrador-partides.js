@@ -15,17 +15,22 @@ async function desaCaps(id, l) { const { id: _, ...o } = obra(id); await save('o
   const i = M.partides.camps.findIndex((f) => f.k === 'capitol');
   M.partides.camps[i] = { k: 'capitol', l: 'Capítol', tp: 'text', ph: "Tria'l o escriu-ne un de nou" };
   M.partides.cols.splice(1, 0, 'capitol');
-  M.partides.camps.find((f) => f.k === 'amidament').l = "Amidament contractat · PEC + baixa, si n'hi ha";
   const s = document.createElement('style');
-  s.textContent = 'tr.cap td{background:var(--sunk);font-weight:600;cursor:default}tr.cap td:first-child{overflow-wrap:anywhere}.imp-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.imp-cols label,.cap-row{font-size:13px}.imp-cols select{width:100%;margin-top:3px}.imp-cols select,.imp-in,.cap-row input{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:5px;padding:7px 9px;font:inherit;box-sizing:border-box;min-width:0}.cap-row{display:flex;gap:6px;align-items:center}.cap-row input{flex:1}';
+  s.textContent = 'tr.cap td{background:var(--sunk);font-weight:600;cursor:default}tr.cap td:first-child{overflow-wrap:anywhere}.imp-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.imp-cols label,.cap-row{font-size:13px}.imp-cols select{width:100%;margin-top:3px}.imp-cols select,.imp-in,.cap-row input{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:5px;padding:7px 9px;font:inherit;box-sizing:border-box;min-width:0}.cap-row{display:flex;gap:6px;align-items:center}.cap-row input{flex:1}#frm textarea.desc-p{min-height:150px;line-height:1.45}';
   document.head.append(s);
 })();
 
 /* Amidaments: punt als milers i coma als decimals */
 const fmtAm = (v) => (v == null || v === '' || !isFinite(+v) ? '—' : (+v).toLocaleString('ca-ES', { minimumFractionDigits: 3, maximumFractionDigits: 3, useGrouping: 'always' }));
-const etqAm = (oid) => 'Amidament contractat · PEC' + (+(obra(oid) || {}).baixa > 0 ? ' + baixa' : '');
+const etqAm = () => 'Amidament inicial';
 const _cellP = cellVal;
-cellVal = function (mk, c, r) { return ['partides', 'modificats'].includes(mk) && c === 'amidament' ? { h: fmtAm(r.amidament), num: 1 } : _cellP(mk, c, r); };
+cellVal = function (mk, c, r) {
+  if (!['partides', 'modificats'].includes(mk)) return _cellP(mk, c, r);
+  if (c === 'amidament') return { h: fmtAm(r.amidament), num: 1 };
+  if (c === 'amidamentVigent') return { h: fmtAm(amV(r)), num: 1 };
+  if (c === 'unitat' && /^uds?\.?$/i.test(String(r.unitat || '').trim())) return { h: 'ut' };
+  return _cellP(mk, c, r);
+};
 
 /* Formulari: suggereix els capítols de l'obra triada */
 function capLlista() {
@@ -37,7 +42,33 @@ function capLlista() {
   d.innerHTML = capsObra(fm.elements.obraId.value).map((c) => `<option value="${esc(c)}">`).join('');
 }
 const _openP = openForm;
-openForm = function (mk, id, def) { _openP(mk, id, def); capLlista(); };
+openForm = function (mk, id, def) { _openP(mk, id, def); capLlista(); fitxaPartida(); };
+
+/* Fitxa lateral de la partida: descripció gran, «ut», tipus de feina de façana només a les obres de façana
+   i amidament vigent (si no s'ha canviat, igual que l'inicial) */
+const esFacana = (oid, p) => (obra(oid) || {}).tipus === 'Façanes' || !!(p && p.plantilla);
+function fitxaPartida() {
+  const fm = $('#frm'); if (!fm || !['partides', 'modificats'].includes(fm.dataset.mk)) return;
+  const mk = fm.dataset.mk, p = fm.dataset.id ? S[mk].find((x) => x.id === fm.dataset.id) : null, E = fm.elements;
+  const d = E.descripcio;
+  if (d && d.tagName === 'INPUT') { const t = document.createElement('textarea'); t.id = d.id; t.name = d.name; t.className = 'desc-p'; t.value = d.value; t.disabled = d.disabled; t.rows = 6; d.replaceWith(t); }
+  if (E.unitat && /^uds?\.?$/i.test(E.unitat.value)) { const o = [...E.unitat.options].find((x) => x.value === 'ut'); if (o) { E.unitat.value = 'ut'; [...E.unitat.options].filter((x) => /^uds?\.?$/i.test(x.value)).forEach((x) => x.remove()); } }
+  const fac = () => { const pl = E.plantilla; if (pl) pl.closest('.fld').style.display = esFacana(E.obraId && E.obraId.value, p) ? '' : 'none'; };
+  fac(); if (E.obraId) E.obraId.addEventListener('change', fac);
+  const a = E.amidament, v = E.amidamentVigent;
+  if (a && v) {
+    if (v.value === '') v.value = a.value;
+    let seg = v.value === a.value;
+    a.addEventListener('input', () => { if (seg) v.value = a.value; });
+    v.addEventListener('input', () => { seg = v.value === a.value; });
+  }
+}
+/* Si el vigent és igual que l'inicial no es desa a part: així, si l'inicial canvia (importació, BC3), el vigent el segueix */
+const _saveAmV = save;
+save = function (col, id, obj) {
+  if (col === 'partides' && obj && obj.amidamentVigent != null && obj.amidamentVigent !== '' && +obj.amidamentVigent === (+obj.amidament || 0)) obj = { ...obj, amidamentVigent: null };
+  return _saveAmV(col, id, obj);
+};
 document.addEventListener('change', (e) => { if (e.target.id === 'fld-obraId') capLlista(); });
 
 /* Llista de l'obra agrupada per capítol */

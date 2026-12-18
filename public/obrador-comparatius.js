@@ -248,7 +248,7 @@ function cpAfegeix() {
   if (!ids.length) { toast('No has triat cap partida.'); return; }
   const its = cpItems(CP.d.obraId);
   // en l'ordre de l'obra
-  its.filter((x) => ids.includes(x.p.id)).forEach((x) => { const p = x.p; CP.d.linies.push({ id: newId('cl'), pid: p.id, mk: x.mk, codi: p.codi || '', desc: p.descripcio || '', am: +p.amidament || 0, ut: p.unitat || '', pem: +p.preuVenda || 0, obj: +p.costUnit || 0 }); });
+  its.filter((x) => ids.includes(x.p.id)).forEach((x) => { const p = x.p; CP.d.linies.push({ id: newId('cl'), pid: p.id, mk: x.mk, codi: p.codi || '', desc: p.descripcio || '', am: amV(p), ut: p.unitat || '', pem: +p.preuVenda || 0, obj: +p.costUnit || 0 }); });
   cpOrdena(CP.d); closeDrawer(); CP.brut = true; paint(); toast(`${ids.length} partides afegides.`);
 }
 

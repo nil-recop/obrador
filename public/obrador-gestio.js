@@ -10,10 +10,10 @@ Object.assign(M,{
  partides:{t:"Partides",s:"partida",tit:"descripcio",sort:"codi",camps:[
   {k:"obraId",l:"Obra",tp:"obra",req:1},{k:"codi",l:"Codi partida",tp:"code",req:1,ph:"REP.01"},
   {k:"capitol",l:"Capítol",tp:"sel",o:CAPITOLS,blank:1},{k:"descripcio",l:"Descripció",tp:"text",req:1,w:1},
-  {k:"unitat",l:"Unitat",tp:"sel",o:UNITATS},{k:"amidament",l:"Amidament contractat",tp:"num"},
-  {k:"preuVenda",l:"Preu de venda (€/ud)",tp:"money",d:2},{k:"costUnit",l:"Cost previst (€/ud)",tp:"money",d:2},
-  {k:"executat",l:"Executat acumulat (ud)",tp:"num"},{k:"costReal",l:"Altres costos reals (€) — a més de les factures",tp:"money"}],
-  cols:["codi","obraId","descripcio","unitat","amidament",{l:"Preu",num:1,f:o=>MF2.format(+o.preuVenda||0)},
+  {k:"unitat",l:"Unitat",tp:"sel",o:UNITATS},{k:"amidament",l:"Amidament inicial",tp:"num"},{k:"amidamentVigent",l:"Amidament vigent",tp:"num"},
+  {k:"preuVenda",l:"Preu de venda (€/ut)",tp:"money",d:2},{k:"costUnit",l:"Cost previst (€/ut)",tp:"money",d:2},
+  {k:"executat",l:"Executat acumulat (ut)",tp:"num"},{k:"costReal",l:"Altres costos reals (€) — a més de les factures",tp:"money"}],
+  cols:["codi","obraId","descripcio","unitat","amidament","amidamentVigent",{l:"Preu",num:1,f:o=>MF2.format(+o.preuVenda||0)},
    {l:"% exec.",f:o=>progHtml(ptc(o).pct)},{l:"Produït",num:1,f:o=>fmtM(ptc(o).produit)},
    {l:"Cost real",num:1,f:o=>fmtM(costRealDe(o))},{l:"Desviació cost",num:1,f:o=>devHtml(ptc(o).desv)},
    {l:"Marge final prev.",num:1,f:o=>pctHtml(ptc(o).margeF)}]},
@@ -27,8 +27,8 @@ Object.assign(M,{
   {k:"obraId",l:"Obra",tp:"obra",req:1},{k:"codi",l:"Codi",tp:"code",req:1,ph:"PC.01"},
   {k:"capitol",l:"Capítol",tp:"text",ph:"Tria'l o escriu-ne un de nou"},{k:"descripcio",l:"Descripció",tp:"text",req:1,w:1},
   {k:"estat",l:"Estat",tp:"sel",o:["Proposat","Presentat al client","Aprovat","Rebutjat","Executat"]},{k:"unitat",l:"Unitat",tp:"sel",o:UNITATS},
-  {k:"amidament",l:"Amidament",tp:"num"},{k:"preuVenda",l:"Preu de venda (€/ud)",tp:"money",d:2},{k:"costUnit",l:"Cost previst (€/ud)",tp:"money",d:2},
-  {k:"executat",l:"Executat acumulat (ud)",tp:"num"},{k:"costReal",l:"Altres costos reals (€) — a més de les factures",tp:"money"},
+  {k:"amidament",l:"Amidament",tp:"num"},{k:"preuVenda",l:"Preu de venda (€/ut)",tp:"money",d:2},{k:"costUnit",l:"Cost previst (€/ut)",tp:"money",d:2},
+  {k:"executat",l:"Executat acumulat (ut)",tp:"num"},{k:"costReal",l:"Altres costos reals (€) — a més de les factures",tp:"money"},
   {k:"data",l:"Data",tp:"date"},{k:"dies",l:"Impacte en termini (dies)",tp:"num"},{k:"notes",l:"Notes",tp:"area",w:1}],
   cols:["codi","descripcio","unitat","amidament",{l:"Preu",num:1,f:o=>MF2.format(+o.preuVenda||0)},{l:"Import",num:1,f:o=>fmtM(o.import)},
    {l:"% exec.",f:o=>progHtml(ptc(o).pct)},{l:"Produït",num:1,f:o=>fmtM(ptc(o).produit)},{l:"Marge final prev.",num:1,f:o=>pctHtml(ptc(o).margeF)},"estat"]},
@@ -126,8 +126,10 @@ const eyeb=mk=>['obres','tasques','parts'].includes(mk)?'Obra':['partides','cert
 /* Cost real d'una partida: el que s'hi entra a mà més les factures que s'hi imputen */
 let imputatA=id=>sum(S.factures.filter(f=>f.sentit==='Rebuda'&&f.estat!=='Esborrany'),f=>sum((f.imputacions||[]).filter(i=>i.id===id),i=>+i.import));
 const costRealDe=p=>(+p.costReal||0)+(p.id?imputatA(p.id):0);
+/* Amidament vigent: si no s'ha canviat, el mateix que l'inicial */
+const amV=p=>p&&p.amidamentVigent!=null&&p.amidamentVigent!==''&&isFinite(+p.amidamentVigent)?+p.amidamentVigent:(+(p&&p.amidament)||0);
 function ptc(p){
-  const am=+p.amidament||0,pv=+p.preuVenda||0,cu=+p.costUnit||0,ex=+p.executat||0,cr=costRealDe(p);
+  const am=amV(p),pv=+p.preuVenda||0,cu=+p.costUnit||0,ex=+p.executat||0,cr=costRealDe(p);
   const venda=am*pv,costPrev=am*cu,produit=ex*pv,costGuanyat=ex*cu;
   const tracked=cr>0||ex===0;
   const eacF=tracked?cr+Math.max(0,am-ex)*cu:costPrev;

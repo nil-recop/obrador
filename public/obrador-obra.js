@@ -29,7 +29,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('focusin', (e) => { if (e.target.classList && e.target.classList.contains('ed') && e.target.select) e.target.select(); });
 
 /* Camps numèrics dels formularis: mateix format que les taules quan no s'hi escriu */
-const DEC3 = ['amidament', 'executat'];
+const DEC3 = ['amidament', 'amidamentVigent', 'executat'];
 function vesteix() {
   document.querySelectorAll('#frm input[type=number]').forEach((i) => {
     const m = M[$('#frm').dataset.mk], f = m && m.camps.find((x) => x.k === i.name);
@@ -98,10 +98,10 @@ save = async function (col, id, obj) {
 function prodVal(x) { // valor a origen del mes, amb l'edició pendent
   const d = PD.v[x.p.id]; if (!d) return finsA(x.p, PD.mes, true);
   const n = llegeix(d.t); if (n == null || isNaN(n)) return n == null ? 0 : NaN;
-  return d.k === 'pct' ? Math.round(n * (+x.p.amidament || 0) * 10) / 1000 : n;
+  return d.k === 'pct' ? Math.round(n * amV(x.p) * 10) / 1000 : n;
 }
 function prodCels(x) {
-  const ant = finsA(x.p, PD.mes, false), o = prodVal(x), am = +x.p.amidament || 0, pv = +x.p.preuVenda || 0;
+  const ant = finsA(x.p, PD.mes, false), o = prodVal(x), am = amV(x.p), pv = +x.p.preuVenda || 0;
   return { ant, o, pct: am ? o / am * 100 : null, mes: o - ant, iMes: (o - ant) * pv, iOr: o * pv };
 }
 function prodHtml(oid) {
@@ -174,7 +174,7 @@ document.addEventListener('change', (e) => {
   else if (t.dataset.pgr) {
     const n = llegeix(t.value), g = t.closest('tr').dataset.gr; if (n == null) return;
     if (isNaN(n) || n < 0) { toast('El percentatge no és correcte.'); return; }
-    prodItems(PD.obra).filter((x) => (x.p.capitol || '') === g && +x.p.amidament).forEach((x) => { PD.v[x.p.id] = { k: 'pct', t: t.value }; if (Math.abs(prodVal(x) - finsA(x.p, PD.mes, true)) < 1e-9) delete PD.v[x.p.id]; prodFila(x); });
+    prodItems(PD.obra).filter((x) => (x.p.capitol || '') === g && amV(x.p)).forEach((x) => { PD.v[x.p.id] = { k: 'pct', t: t.value }; if (Math.abs(prodVal(x) - finsA(x.p, PD.mes, true)) < 1e-9) delete PD.v[x.p.id]; prodFila(x); });
     prodTot();
   }
 });
