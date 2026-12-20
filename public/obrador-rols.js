@@ -90,6 +90,7 @@ const _routeRol = route;
 route = function () {
   const r = _routeRol();
   if (r.v === 'capobra') return { v: 'obres' };
+  if (r.v === 'partides' || r.v === 'modificats') return { v: 'obres' }; // les partides i contradictòries només es veuen dins de cada obra
   if (r.v === 'tauler' && !veuTauler()) return { v: 'obres' };
   return r;
 };
