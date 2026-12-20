@@ -87,7 +87,7 @@ function econPanel(id) {
   const teCert = e.f.certificat > 0, tePart = k.ps.length > 0;
   return `<section class="panel" style="margin-bottom:16px"><h2>Detalls econòmics<span class="sp"></span><span class="small">Imports sense IVA</span></h2><div class="econ-g">
   <table><thead><tr><th>Contracte</th><th class="num">Import</th></tr></thead><tbody>
-   ${e.lic ? fila('Import de licitació', MF2.format(e.lic)) + fila(`Baixa ${pn(e.o.baixa)}`, '−' + MF2.format(e.baixaI)) : fila('Baixa', '—', 'Entra l\'import de licitació i la baixa a «Edita l\'obra».')}
+   ${e.lic ? fila('Import de licitació', MF2.format(e.lic)) + fila(`Baixa ${pn(e.o.baixa)}`, '−' + MF2.format(e.baixaI)) : typeof esObraPriv === 'function' && esObraPriv(e.o) ? '' : fila('Baixa', '—', 'Entra l\'import de licitació i la baixa a «Edita l\'obra».')}
    ${fila('Contracte (PEC)', MF2.format(e.contracte), '', true)}
    ${fila('Contradictòries aprovades', MF2.format(e.modAp))}
    ${fila('Contracte vigent', MF2.format(e.vigent), '', true)}

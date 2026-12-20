@@ -187,11 +187,11 @@ function obresHtml() {
   const tan = vis.filter((o) => OB_TANCADES.includes(o.estat));
   const qui = { encarregat: 'Les obres on constes com a encarregat/ada.', administratiu: "Les obres on constes com a administratiu/va i les que encara no en tenen. Només en consulta.", cap_area: "Les teves obres, per cap d'obra, i les que encara no tenen cap d'àrea.", cap_grup: 'Les obres on constes com a cap de grup.', cap_obra: "Les obres on constes com a cap d'obra o de producció.", cap_produccio: "Les obres on constes com a cap de producció o d'obra." }[r] || "Totes les obres de l'empresa, per cap d'àrea, cap de grup i cap d'obra.";
   const cos = OBV.vista === 'llista' ? ambObresMeves(() => listHtml('obres', null))
-    : (act.length ? obresPerCaps(act) : `<div class="empty"><b>${ROL_CAMP[r] ? 'Encara no tens cap obra assignada' : 'Cap obra activa'}</b>${ROL_CAMP[r] ? `Quan el ${r === 'cap_area' ? 'gerent' : "cap d'àrea"} et posi a la fitxa d'una obra, la veuràs aquí.` : "Dona d'alta una obra o revisa els filtres."}</div>`) + obTancadesHtml(tan);
+    : (act.length ? obresPerCaps(act) : `<div class="empty"><b>${ROL_CAMP[r] ? 'Encara no tens cap obra assignada' : 'Cap obra activa'}</b>${ROL_CAMP[r] ? `Quan el ${r === 'cap_area' ? 'gerent' : "cap d'àrea"} et posi a la fitxa d'una obra, la veuràs aquí.` : "Les obres noves es creen des d'Estudis. Revisa els filtres."}</div>`) + obTancadesHtml(tan);
   return `<div class="head"><div><div class="eyebrow">Obres</div><h1>Obres</h1></div><span class="sp"></span>
     <input id="ob-q" type="search" placeholder="Cerca obra o cap…" value="${esc(OBV.q)}" aria-label="Cerca" style="border:1px solid var(--line);background:var(--surface);border-radius:5px;padding:7px 10px;min-width:200px">
     <span class="ob-vista" role="group" aria-label="Vista"><button type="button" data-act="obVista" data-v="caps" class="${OBV.vista !== 'llista' ? 'on' : ''}">Fitxes</button><button type="button" data-act="obVista" data-v="llista" class="${OBV.vista === 'llista' ? 'on' : ''}">Llista</button></span>
-    ${CANWRITE && (r === 'gerent' || r === 'cap_area') ? `<button class="btn pri" data-act="new" data-mk="obres">+ Nova obra</button>` : ''}</div>
+    </div>
   <div class="small" style="margin:-6px 0 16px">${esc(qui)} ${nObres(act.length)} en curs${tan.length ? ` · ${tan.length} tancades` : ''}.</div>${cos}`;
 }
 const _listRol = listPage;
