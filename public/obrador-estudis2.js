@@ -152,7 +152,8 @@ function estPdfInterpreta(ls) {
       if (cel.length <= 3 && /^\d{1,2}(\.\d{1,2})?$/.test(t0) && cel[1] && /^[A-ZÀ-Ý][A-ZÀ-Ý\s,'·\-]{3,}$/.test(cel[1].s)) cap = `${t0} ${cel[1].s}`.slice(0, 140);
       continue;
     }
-    const tr = triple(cel);
+    // Amidament × preu = import: a la línia «Total partida» o en una línia només de xifres (no a les línies d'amidament amb comentari)
+    const tr = (/total/.test(tx) || cel.every((c) => esNum(c.s))) && triple(cel);
     if (tr) { tanca(tr.am, tr.pv); continue; }
     const nums = cel.filter((c) => esNum(c.s)).length;
     if (nums <= 1 && cur.desc.join(' ').length < 600) cur.desc.push(cel.filter((c) => !esNum(c.s)).map((c) => c.s).join(' '));
@@ -191,14 +192,18 @@ const CI_TIPICS = (d) => {
     .map(([c, u, q, p, ded]) => ({ c, u, q, p, ded }));
 };
 let CID = [];
+(() => { const st = document.createElement('style'); st.textContent = `.ci-l{border-bottom:1px solid var(--line);padding:10px 0;display:flex;flex-direction:column;gap:6px}.ci-c{display:flex;gap:6px}.ci-c input{flex:1;font-weight:500}
+.ci-n{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;align-items:end}.ci-n>div{display:flex;flex-direction:column;gap:2px}.ci-n input,.ci-n select{width:100%;text-align:right}.ci-n select{text-align:left}.ci-n b{padding:8px 0;text-align:right;font-variant-numeric:tabular-nums}.ci-n .small{text-align:right}.ci-n>div:first-child .small{text-align:left}`; document.head.append(st); })();
 function ciLlegeix() { document.querySelectorAll('[data-ci]').forEach((i) => { const r = CID[+i.dataset.ci]; if (r) r[i.dataset.k] = i.value; }); }
 function ciDrawer(seguir) {
   if (!seguir) CID = JSON.parse(JSON.stringify(ED.d.ciDet || []));
   const dis = CANWRITE ? '' : 'disabled', inp = (i, k, v, x = '') => `<input data-ci="${i}" data-k="${k}" value="${esc(v ?? '')}" ${dis} ${x}>`;
-  const files = CID.map((x, i) => `<tr style="cursor:default"><td>${inp(i, 'c', x.c, 'aria-label="Concepte" style="width:100%"')}</td><td><select data-ci="${i}" data-k="u" ${dis} aria-label="Unitat">${CI_U.map((u) => `<option ${u === x.u ? 'selected' : ''}>${u}</option>`).join('')}</select></td>
-    <td>${inp(i, 'q', x.q, 'inputmode="decimal" aria-label="Quantitat" style="width:70px;text-align:right"')}</td><td>${inp(i, 'p', x.p, 'inputmode="decimal" aria-label="Preu" style="width:90px;text-align:right"')}</td><td>${inp(i, 'ded', x.ded ?? 100, 'inputmode="decimal" aria-label="Dedicació" style="width:60px;text-align:right"')}</td>
-    <td class="num" data-cimp="${i}">${fmtM(ciImp(x))}</td><td>${CANWRITE ? `<button class="btn sm" data-act="ciTreu" data-i="${i}" aria-label="Treu">×</button>` : ''}</td></tr>`).join('');
-  drawer('Cost indirecte', `${CID.length ? `<div class="tw" style="border:0"><table><thead><tr><th>Concepte</th><th>Unitat</th><th class="num">Quantitat</th><th class="num">Preu €</th><th class="num">Dedicació %</th><th class="num">Import</th><th></th></tr></thead><tbody>${files}</tbody></table></div>` : '<div class="muted">Encara no hi ha cap concepte. Comença amb els habituals o afegeix-los un a un.</div>'}
+  const lab = (i, k, l) => `<label for="ci-${i}-${k}" class="small">${l}</label>`;
+  const files = CID.map((x, i) => `<div class="ci-l"><div class="ci-c">${inp(i, 'c', x.c, `id="ci-${i}-c" aria-label="Concepte" placeholder="Concepte"`)}${CANWRITE ? `<button class="btn sm" data-act="ciTreu" data-i="${i}" aria-label="Treu">×</button>` : ''}</div>
+    <div class="ci-n"><div>${lab(i, 'u', 'Unitat')}<select id="ci-${i}-u" data-ci="${i}" data-k="u" ${dis}>${CI_U.map((u) => `<option ${u === x.u ? 'selected' : ''}>${u}</option>`).join('')}</select></div>
+    <div>${lab(i, 'q', 'Quantitat')}${inp(i, 'q', x.q, `id="ci-${i}-q" inputmode="decimal"`)}</div><div>${lab(i, 'p', 'Preu (€)')}${inp(i, 'p', x.p, `id="ci-${i}-p" inputmode="decimal"`)}</div>
+    <div>${lab(i, 'ded', 'Dedicació (%)')}${inp(i, 'ded', x.ded ?? 100, `id="ci-${i}-ded" inputmode="decimal"`)}</div><div><span class="small">Import</span><b data-cimp="${i}">${fmtM(ciImp(x))}</b></div></div></div>`).join('');
+  drawer('Cost indirecte', `${CID.length ? files : '<div class="muted">Encara no hi ha cap concepte. Comença amb els habituals o afegeix-los un a un.</div>'}
     <div class="calc"><span style="font-weight:600">Total cost indirecte</span><b id="ci-tot">${fmtM(CID.reduce((s, x) => s + ciImp(x), 0))}</b></div>`,
     `${CANWRITE ? '<button class="btn" data-act="ciTipics">Afegeix els habituals</button><button class="btn" data-act="ciMes">+ Concepte</button>' : ''}<span class="sp"></span><button class="btn" data-act="close">Cancel·la</button>${CANWRITE ? '<button class="btn pri" data-act="ciOk">Aplica</button>' : ''}`);
 }
@@ -208,3 +213,45 @@ document.addEventListener('input', (e) => {
   const c = document.querySelector(`[data-cimp="${t.dataset.ci}"]`); if (c) c.textContent = fmtM(ciImp(r));
   const tt = $('#ci-tot'); if (tt) tt.textContent = fmtM(CID.reduce((s, x) => s + ciImp(x), 0));
 });
+
+/* ---------- Tipus: «Obra privada» en lloc de «Pressupost privat» (el valor desat no canvia) ---------- */
+const _fieldEs2 = fieldHtml;
+fieldHtml = function (f, v) { const h = _fieldEs2(f, v); return f.k === 'modalitat' && f.tp === 'sel' ? h.replace(/>Pressupost privat<\/option>/, '>Obra privada</option>') : h; };
+const _pageEs2b = listPage;
+listPage = function (mk) { const h = _pageEs2b(mk); return mk === 'oportunitats' ? h.replace('Pressupostos privats', 'Obres privades') : h; };
+const _licHtmlEs2 = licHtml;
+licHtml = function (id) {
+  const l = S.oportunitats.find((x) => x.id === id), c = estCodiDe(l);
+  let h = _licHtmlEs2(id).replace('/ Pressupost privat', '/ Obra privada').replace('Estudis · Pressupost privat · ', 'Estudis · Obra privada · ');
+  return c ? h.replace('<div class="eyebrow">Estudis · ', `<div class="eyebrow">Estudis · ${esc(c)} · `) : h;
+};
+
+/* ---------- L'obra es crea en adjudicar la licitació o el pressupost ---------- */
+const licTeObra = (lid) => S.estudis.some((e) => e.oportunitatId === lid && e.obraId && obra(e.obraId));
+let LIC_ADJ_OBERT = false;
+async function licObraDrawer(lid) {
+  const l = S.oportunitats.find((x) => x.id === lid); if (!l || !CANWRITE || licTeObra(lid) || LIC_ADJ_OBERT) return;
+  let e = S.estudis.find((x) => x.oportunitatId === lid);
+  if (!e) { const id = newId('es'); try { await save('estudis', id, nouEstudi(l)); } catch (x) { return; } e = S.estudis.find((x) => x.id === id); if (!e) return; }
+  ED = { id: e.id, d: JSON.parse(JSON.stringify((({ id, ...x }) => x)(e))), brut: false, v: e.actualitzat };
+  const r = estResum(ED.d), n = ED.d.partides.length;
+  LIC_ADJ_OBERT = true;
+  drawer("Crea l'obra adjudicada", `<div class="fld"><label for="eo-codi">Codi de l'obra *</label><input id="eo-codi" autocomplete="off"></div><div class="fld"><label for="eo-nom">Nom de l'obra *</label><input id="eo-nom" value="${esc(l.nom || '')}"></div>
+    <dl class="meta"><dt>Tipus</dt><dd>${esPrivat(l) ? 'Obra privada' : 'Licitació pública'}</dd>${l.codiEstudi ? `<dt>Codi d'estudi</dt><dd>${esc(l.codiEstudi)}</dd>` : ''}<dt>Partides</dt><dd>${n}</dd><dt>Cost directe previst</dt><dd>${fmtM(r.cd)}</dd></dl>`,
+    '<span class="sp"></span><button class="btn" data-act="close">Més tard</button><button class="btn pri" data-act="esObraFes">Crea l\'obra</button>');
+  setTimeout(() => { LIC_ADJ_OBERT = false; const i = $('#eo-codi'); if (i) i.focus(); }, 50);
+}
+const _saveAdj = save;
+save = async function (col, id, obj) {
+  const ant = col === 'oportunitats' && S.oportunitats.find((x) => x.id === id), r = await _saveAdj(col, id, obj);
+  if (col === 'oportunitats' && obj && obj.estat === 'Adjudicada' && (!ant || ant.estat !== 'Adjudicada') && !licTeObra(id)) setTimeout(() => licObraDrawer(id), 300);
+  return r;
+};
+/* A la pàgina d'una licitació adjudicada sense obra: botó per crear-la */
+const _licHtmlAdj = licHtml;
+licHtml = function (id) {
+  const h = _licHtmlAdj(id), l = S.oportunitats.find((x) => x.id === id);
+  if (!l || l.estat !== 'Adjudicada' || licTeObra(id) || !CANWRITE) return h;
+  return h.replace('<span class="sp"></span>', `<span class="sp"></span><button class="btn pri" data-act="licObra" data-id="${esc(id)}">Crea l'obra</button>`);
+};
+document.addEventListener('click', (e) => { const a = e.target.closest('[data-act="licObra"]'); if (a) licObraDrawer(a.dataset.id); });
