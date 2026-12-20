@@ -54,6 +54,7 @@ function fitxaPartida() {
   if (d && d.tagName === 'INPUT') { const t = document.createElement('textarea'); t.id = d.id; t.name = d.name; t.className = 'desc-p'; t.value = d.value; t.disabled = d.disabled; t.rows = 6; d.replaceWith(t); }
   if (E.unitat && /^uds?\.?$/i.test(E.unitat.value)) { const o = [...E.unitat.options].find((x) => x.value === 'ut'); if (o) { E.unitat.value = 'ut'; [...E.unitat.options].filter((x) => /^uds?\.?$/i.test(x.value)).forEach((x) => x.remove()); } }
   const fac = () => { const pl = E.plantilla; if (pl) pl.closest('.fld').style.display = esFacana(E.obraId && E.obraId.value, p) ? '' : 'none'; };
+  if (E.plantilla) { E.plantilla.disabled = true; const lb = E.plantilla.closest('.fld').querySelector('label'); if (lb) lb.textContent = 'Tipus de feina de façana (ve d\'Estudis)'; }
   fac(); if (E.obraId) E.obraId.addEventListener('change', fac);
   const a = E.amidament, v = E.amidamentVigent;
   if (a && v) {

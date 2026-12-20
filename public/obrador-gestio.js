@@ -158,7 +158,7 @@ function calcOther(mk,o,id){
   }
   if(mk==='partides'||mk==='modificats'){
     const p=ptc(o);
-    return row('Venda contractada',M2(p.venda))+row('Cost previst',M2(p.costPrev))+row('Marge previst',p.margePrev==null?'—':fmtN(p.margePrev*100)+'%')
+    return row('Venda inicial',M2((+o.amidament||0)*(+o.preuVenda||0)))+row('Venda vigent',M2(p.venda))+row('Cost previst',M2(p.costPrev))+row('Marge previst',p.margePrev==null?'—':fmtN(p.margePrev*100)+'%')
      +row('Execució',fmtN(p.pct)+'%')+row('Produït a preu de venda',M2(p.produit))+row('Cost guanyat (executat × cost previst)',M2(p.costGuanyat))
      +row('Desviació de cost',p.desv==null?'sense cost imputat':(p.desv>0?'+':'')+M2(p.desv))+row('Cost final previst',M2(p.eacF))
      +row('Marge final previst',p.margeF==null?'—':fmtN(p.margeF*100)+'%');
