@@ -8,21 +8,21 @@
 
 const CLI_TIPUS = ['Promotor privat', 'Administració pública', 'Arquitectura', 'Enginyeria', 'Administrador de finques', 'Particular', 'Altres'];
 const SEG_TIPUS = ['Trucada', 'Reunió', 'Correu', 'Visita', 'Enviar oferta', 'Altres'];
-/* Qui veu Clients i l'Embut comercial: gerent, caps d'àrea i caps d'estudis; els caps de grup i d'obra, només si l'empresa no té cap d'estudis. */
-const CRM_ROLS = ['gerent', 'cap_area', 'cap_estudis'], CRM_ROLS_SENSE_EST = ['cap_grup', 'cap_obra'];
-const hiHaCapEstudis = () => ((OB() && OB().membres) || []).some((m) => m.rol === 'cap_estudis');
-const crmPot = () => !rolMeu() || CRM_ROLS.includes(rolAra()) || (CRM_ROLS_SENSE_EST.includes(rolAra()) && !hiHaCapEstudis()) || !!(OB() && OB().super);
+/* Qui veu Clients i l'Embut comercial: gerent, caps d'àrea i tècnics d'estudis; els caps de grup i d'obra, només si l'empresa no té tècnic d'estudis. */
+const CRM_ROLS = ['gerent', 'cap_area', 'tecnic_estudis'], CRM_ROLS_SENSE_EST = ['cap_grup', 'cap_obra'];
+const hiHaTecEstudis = () => ((OB() && OB().membres) || []).some((m) => m.rol === 'tecnic_estudis');
+const crmPot = () => !rolMeu() || CRM_ROLS.includes(rolAra()) || (CRM_ROLS_SENSE_EST.includes(rolAra()) && !hiHaTecEstudis()) || !!(OB() && OB().super);
 
-/* Rol nou: cap d'estudis (sql/10_cap_estudis.sql). Mateixos permisos de dades que els caps; la web li mostra només Estudis. */
+/* Rol nou: tècnic d'estudis (sql/10_tecnic_estudis.sql). Mateixos permisos de dades que els caps (no és un cap); la web li mostra només Estudis. */
 (() => {
-  const ord = {}; Object.keys(ROL_NOM).forEach((k) => { ord[k] = ROL_NOM[k]; if (k === 'cap_produccio') ord.cap_estudis = "Cap d'estudis"; });
-  if (!ord.cap_estudis) ord.cap_estudis = "Cap d'estudis";
+  const ord = {}; Object.keys(ROL_NOM).forEach((k) => { ord[k] = ROL_NOM[k]; if (k === 'cap_produccio') ord.tecnic_estudis = "Tècnic/a d'estudis"; });
+  if (!ord.tecnic_estudis) ord.tecnic_estudis = "Tècnic/a d'estudis";
   Object.keys(ROL_NOM).forEach((k) => delete ROL_NOM[k]); Object.assign(ROL_NOM, ord);
-  ROL_TXT.cap_estudis = "Porta el departament d'Estudis: licitacions i pressupostos, clients, embut comercial, estudis de costos i banc d'ofertes. Crea l'obra quan s'adjudica. No veu Obres ni Administració.";
-  ROL_TXT.cap_grup += " També Clients, si l'empresa no té cap d'estudis."; ROL_TXT.cap_obra += " També Clients, si l'empresa no té cap d'estudis.";
+  ROL_TXT.tecnic_estudis = "Porta el departament d'Estudis: licitacions i pressupostos, clients, embut comercial, estudis de costos i banc d'ofertes. Crea l'obra quan s'adjudica. No veu Obres ni Administració.";
+  ROL_TXT.cap_grup += " També Clients, si l'empresa no té tècnic d'estudis."; ROL_TXT.cap_obra += " També Clients, si l'empresa no té tècnic d'estudis.";
 })();
-const CAP_EST_VEU = new Set(['oportunitats', 'clients', 'embut', 'estudis', 'banc', 'competencia', 'facanes', 'ofertes', 'documents', 'privadesa', 'paperera', 'seguiments', 'client', 'lic', 'estudi', 'safata']);
-const esCapEst = () => rolMeu() === 'cap_estudis';
+const TEC_EST_VEU = new Set(['oportunitats', 'clients', 'embut', 'estudis', 'banc', 'competencia', 'facanes', 'ofertes', 'documents', 'privadesa', 'paperera', 'seguiments', 'client', 'lic', 'estudi', 'safata']);
+const esTecEst = () => rolMeu() === 'tecnic_estudis';
 const crmI = (t) => `<button type="button" class="info-i" data-info="${esc(t)}" title="${esc(t)}" aria-label="Informació: ${esc(t)}">ⓘ</button>`;
 
 S.clients = []; COLS.push('clients');
@@ -362,20 +362,20 @@ licHtml = function (id) {
 /* ---------- Safata: seguiments de qui els ha de fer ---------- */
 if (typeof safataCos === 'function') {
   const _cosCrm = safataCos;
-  safataCos = function () { const m = segMeus(); if (esCapEst()) return sec('Seguiments comercials', `${m.length}`, m, (s) => segFila(s, true), 'No tens cap seguiment pendent.'); return (m.length ? sec('Seguiments comercials', `${m.length}`, m, (s) => segFila(s, true), '') : '') + _cosCrm(); };
+  safataCos = function () { const m = segMeus(); if (esTecEst()) return sec('Seguiments comercials', `${m.length}`, m, (s) => segFila(s, true), 'No tens cap seguiment pendent.'); return (m.length ? sec('Seguiments comercials', `${m.length}`, m, (s) => segFila(s, true), '') : '') + _cosCrm(); };
   const _compteCrm = safataCompte;
   safataCompte = function () { return _compteCrm() + segMeus().filter((s) => s.data <= today()).length; };
 }
 
 /* ---------- Rutes, menú i accés ---------- */
 const CRM_RUTES = new Set(['clients', 'embut', 'client', 'seguiments']);
-if (typeof admPotMenu === 'function') { const _apm = admPotMenu; admPotMenu = function (k) { if (esCapEst()) return CAP_EST_VEU.has(k); return CRM_RUTES.has(k) ? crmPot() : _apm(k); }; }
+if (typeof admPotMenu === 'function') { const _apm = admPotMenu; admPotMenu = function (k) { if (esTecEst()) return TEC_EST_VEU.has(k); return CRM_RUTES.has(k) ? crmPot() : _apm(k); }; }
 const _routeCrm = route;
 route = function () {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith('client-')) return { v: 'client', id: h.slice(7) };
   if (h === 'embut') return { v: 'embut' };
-  if (esCapEst() && (!h || h === 'tauler')) return { v: 'oportunitats' };
+  if (esTecEst() && (!h || h === 'tauler')) return { v: 'oportunitats' };
   return _routeCrm();
 };
 const _navCrm = navHtml;
@@ -383,10 +383,10 @@ navHtml = function (r) { return _navCrm(r.v === 'client' || r.v === 'seguiments'
 const _viewCrm = viewHtml;
 viewHtml = function (r) {
   if (r.v === 'lic') return _viewCrm(r).replace('</a> / Pressupost privat', '</a> / Obra privada').replace('Estudis · Pressupost privat · ', 'Estudis · Obra privada · ');
-  if (esCapEst() && !CAP_EST_VEU.has(r.v)) return `<div class="head"><div><h1>Sense accés</h1></div></div><div class="empty">El cap d'estudis treballa a Estudis. ${r.v === 'obra' ? "L'obra ja és creada: a partir d'ara la porten els caps d'obra." : ''}<div><a class="btn" href="#oportunitats">Torna a Licitacions i pressupostos</a></div></div>`;
+  if (esTecEst() && !TEC_EST_VEU.has(r.v)) return `<div class="head"><div><h1>Sense accés</h1></div></div><div class="empty">Qui porta Estudis treballa a Estudis. ${r.v === 'obra' ? "L'obra ja és creada: a partir d'ara la porten els caps d'obra." : ''}<div><a class="btn" href="#oportunitats">Torna a Licitacions i pressupostos</a></div></div>`;
   if (!CRM_RUTES.has(r.v)) return _viewCrm(r);
   if (!LOCAL && !COLS.every((c) => loaded[c])) return '<div class="loading">Carregant dades de l\'empresa…</div>';
-  if (!crmPot()) return `<div class="head"><div><h1>Sense accés</h1></div></div><div class="empty">Clients i l'embut comercial només els veuen el gerent i els caps d'àrea, de grup i d'obra.</div>`;
+  if (!crmPot()) return `<div class="head"><div><h1>Sense accés</h1></div></div><div class="empty">Clients i l'embut comercial no formen part del teu rol.</div>`;
   return r.v === 'client' ? clientHtml(r.id) : r.v === 'embut' ? embutHtml() : clientsHtml();
 };
 document.addEventListener('click', (e) => {
