@@ -194,7 +194,7 @@ const OB_NOMES_PRIV = ['sepPriv', 'docContracte', 'docPressupost'];
 (() => {
   const c = M.obres.camps, i = c.findIndex((f) => f.k === 'nom');
   c.splice(i + 1, 0, { k: 'modalitat', l: 'Tipus', tp: 'modalitat' }, { k: 'sepPriv', l: "Documents del contracte privat", tp: 'sep' },
-    { k: 'docContracte', l: PL_NOMS.docContracte, tp: 'plec' }, { k: 'docPressupost', l: PL_NOMS.docPressupost, tp: 'plec' }, { k: 'sepPlecs', l: 'Plecs de la licitació (omplen les dades de l\'obra)', tp: 'sep' },
+    { k: 'docContracte', l: PL_NOMS.docContracte, tp: 'plec' }, { k: 'docPressupost', l: PL_NOMS.docPressupost, tp: 'plec' }, { k: 'sepPlecs', l: 'Plecs de la licitació', tp: 'sep', info: "Adjunta el PCAP i el PPT en PDF: es llegeixen i s'omplen les dades de l'obra que s'hi troben. Revisa-les abans de desar." },
     { k: 'plecPcap', l: PL_NOMS.plecPcap, tp: 'plec' }, { k: 'plecPpt', l: PL_NOMS.plecPpt, tp: 'plec' }, { k: 'plecMsg', tp: 'plecmsg' });
   const j = c.findIndex((f) => f.k === 'sepCob');
   c.splice(j < 0 ? c.length : j, 0, { k: 'sepCon', l: 'Contracte', tp: 'sep' },
@@ -211,15 +211,39 @@ const OB_NOMES_PRIV = ['sepPriv', 'docContracte', 'docPressupost'];
   document.head.append(s);
 })();
 
+/* Fitxes laterals sense comentaris: l'explicació, si cal, va en una ⓘ al costat del nom de la casella */
+function infoEtq(h, f) {
+  if (!f || !f.info) return h;
+  const b = `<button type="button" class="info-i" data-info="${esc(f.info)}" title="${esc(f.info)}" aria-label="Informació: ${esc(f.info)}">ⓘ</button>`;
+  return h.includes('</label>') ? h.replace('</label>', ' ' + b + '</label>') : h.replace('</b>', '</b> ' + b);
+}
+(() => {
+  const INFO = {
+    certTitol: ["Títol de l'obra a les certificacions", "Si es deixa en blanc, surt el nom de l'obra."],
+    certClient: ['Client de les certificacions', "Si es deixa en blanc, surt el client de l'obra."],
+    estructura: ["Cost d'estructura (%)", "Si es deixa en blanc, s'aplica el percentatge general de l'empresa."],
+    costDirPrev: ['Cost directe previst (€)', 'Si es deixa en blanc, es calcula amb les partides.'],
+    certIva: ['IVA al client', "S'aplica a les certificacions i a les factures."],
+    garMesos: ['Retorn de la garantia (mesos)', "Comptats des de la fi de l'obra."],
+    cobDies: ['Termini de cobrament (dies)', 'Comptats des de la data de la factura.'],
+    pagDies: ['Termini de pagament (dies)', 'Comptats des de la data de la factura.'],
+    costReal: ['Altres costos reals (€)', "Costos que no arriben per compres, factures ni parts."],
+  };
+  for (const mk of ['obres', 'partides', 'modificats']) M[mk].camps.forEach((f) => { const x = INFO[f.k]; if (x) { f.l = x[0]; f.info = x[1]; } });
+  const s = document.createElement('style');
+  s.textContent = '.info-i{border:0;background:none;color:var(--muted);font:inherit;font-size:14px;line-height:1;padding:0 2px;cursor:help;vertical-align:baseline}.info-i:hover,.info-i:focus-visible{color:var(--ink)}';
+  document.head.append(s);
+})();
+document.addEventListener('click', (e) => { const b = e.target.closest('.info-i'); if (!b) return; e.preventDefault(); e.stopPropagation(); toast(b.dataset.info); }, true);
 const PLF = {}; // fitxers adjuntats encara sense desar: { plecPcap: File, plecPpt: File, docContracte: File, docPressupost: File }
 let OBF_ID = null; // obra que s'està editant (per saber-ne el tipus en pintar el formulari)
 const _fieldPl = fieldHtml;
 fieldHtml = function (f, v) {
-  if (f.tp === 'modalitat') { const fm = OBF_ID != null ? obra(OBF_ID) : null, pr = esObraPriv(fm); return `<div class="fld w"><label>Tipus d'obra</label><div><span class="pill ${pr ? 't-info' : 't-neu'}">${pr ? 'Obra privada' : 'Licitació pública'}</span> <span class="small">Ve d'Estudis i no es pot canviar aquí.</span></div></div>`; }
-  if (f.tp === 'sep') return _fieldPl(f, v).replace('<div class="fld w"', `<div data-sep="${esc(f.k)}" class="fld w"`);
+  if (f.tp === 'modalitat') { const fm = OBF_ID != null ? obra(OBF_ID) : null, pr = esObraPriv(fm); return `<div class="fld w"><label>Tipus d'obra</label><div><span class="pill ${pr ? 't-info' : 't-neu'}">${pr ? 'Obra privada' : 'Licitació pública'}</span></div></div>`; }
+  if (f.tp === 'sep') return infoEtq(_fieldPl(f, v).replace('<div class="fld w"', `<div data-sep="${esc(f.k)}" class="fld w"`), f);
   if (f.tp === 'plec') return `<div class="fld w"><label for="plf-${f.k}">${esc(f.l)}</label><input type="hidden" name="${f.k}" value="${esc(v || '')}"><div class="plec-slot" data-plec="${f.k}"></div></div>`;
-  if (f.tp === 'plecmsg') return `<div class="fld w"><div id="plec-msg" class="small" aria-live="polite">${CANWRITE && ASSETS ? 'Adjunta el PCAP i el PPT en PDF: es llegeixen i s\'omplen els camps que s\'hi troben. Revisa\'ls abans de desar.' : ''}</div></div>`;
-  return _fieldPl(f, v);
+  if (f.tp === 'plecmsg') return `<div class="fld w"><div id="plec-msg" class="small" aria-live="polite"></div></div>`;
+  return infoEtq(_fieldPl(f, v), f);
 };
 function plecSlot(k) {
   const b = document.querySelector(`[data-plec="${k}"]`), fm = $('#frm'); if (!b || !fm) return;
