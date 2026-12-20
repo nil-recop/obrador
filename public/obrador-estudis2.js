@@ -102,6 +102,7 @@ async function estLlegeixDoc(blob, nom) {
   if (c) c.insertAdjacentHTML('beforeend', x.tipus === 'BC3' ? '<div class="small" style="color:var(--ok)">BC3: també s\'importen les hores, el material i la maquinària (com a lloguer) de la descomposició de cada partida.</div>'
     : '<div class="small" style="color:var(--warn)">PDF: revisa les partides importades. Si tens el pressupost en BC3 o Excel, és més exacte.</div>');
   c && c.querySelectorAll('.small').forEach((s) => { if (/^Pressupost: s'importen/.test(s.textContent)) s.remove(); });
+  if (c) c.insertAdjacentHTML('beforeend', `<div class="tw"><table><thead><tr><th>Codi</th><th>Descripció</th><th>Ut</th><th class="num">Amid.</th><th class="num">Preu</th></tr></thead><tbody>${x.p.partides.slice(0, 12).map((q) => `<tr style="cursor:default"><td class="code">${esc(q.codi)}</td><td>${esc(String(q.descripcio).slice(0, 70))}</td><td>${esc(q.unitat || '')}</td><td class="num">${fmtN(q.amidament)}</td><td class="num">${fmtN(q.preuVenda)}</td></tr>`).join('')}</tbody></table></div>${x.p.partides.length > 12 ? `<div class="small">… i ${x.p.partides.length - 12} partides més.</div>` : ''}`);
 }
 const _impFes2 = estImpFes;
 estImpFes = function (mode) {
