@@ -229,9 +229,9 @@ openForm = function (mk, id, def) {
   _openFa(mk, id, def);
   if ((mk === 'partides' || mk === 'modificats') && id) {
     const p = S[mk].find((x) => x.id === id), b = $('#drawerHost .body'); if (!p || !b) return;
-    const t = faTipus(p), r = faPartida(p); if (!r.hTot && !t) return;
+    const t = faTipus(p), r = faPartida(p); if (!r.hTot) return;
     const u = esc(p.unitat || 'ut'), rr = faRend(r.q, r.h);
-    b.insertAdjacentHTML('beforeend', `<div><b>Rendiment</b><div class="small" style="margin:2px 0 6px">${t ? `Tipus de feina: <b>${esc(t.nom)}</b>${p.plantilla ? '' : ' (per la descripció)'} · ` : ''}${r.hTot ? `${fmtN(r.hTot, 1)} h directes imputades · rendiment real <b>${fmtR(rr)} ${u}/h</b>${r.pend ? ` · ${fmtN(r.pend, 1)} h pendents de mesurar` : ''}` : 'Encara no hi ha hores imputades.'}${+p.horesUnit > 0 ? ` · pressupost ${fmtR(1 / +p.horesUnit)} ${u}/h` : t && +t.rend ? ` · previst ${fmtR(+t.rend)} ${u}/h` : ''}</div></div>`);
+    b.insertAdjacentHTML('beforeend', `<div><b>Rendiment</b><div class="small" style="margin:2px 0 6px">${r.hTot ? `${fmtN(r.hTot, 1)} h directes imputades · rendiment real <b>${fmtR(rr)} ${u}/h</b>${r.pend ? ` · ${fmtN(r.pend, 1)} h pendents de mesurar` : ''}` : 'Encara no hi ha hores imputades.'}${+p.horesUnit > 0 ? ` · pressupost ${fmtR(1 / +p.horesUnit)} ${u}/h` : t && +t.rend ? ` · previst ${fmtR(+t.rend)} ${u}/h` : ''}</div></div>`);
   }
 };
 

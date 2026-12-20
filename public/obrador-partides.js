@@ -44,18 +44,16 @@ function capLlista() {
 const _openP = openForm;
 openForm = function (mk, id, def) { _openP(mk, id, def); capLlista(); fitxaPartida(); };
 
-/* Fitxa lateral de la partida: descripció gran, «ut», tipus de feina de façana només a les obres de façana
+/* Fitxa lateral de la partida: descripció gran, «ut», sense el tipus de feina de façana (és d'Estudis)
    i amidament vigent (si no s'ha canviat, igual que l'inicial) */
-const esFacana = (oid, p) => (obra(oid) || {}).tipus === 'Façanes' || !!(p && p.plantilla);
 function fitxaPartida() {
   const fm = $('#frm'); if (!fm || !['partides', 'modificats'].includes(fm.dataset.mk)) return;
   const mk = fm.dataset.mk, p = fm.dataset.id ? S[mk].find((x) => x.id === fm.dataset.id) : null, E = fm.elements;
   const d = E.descripcio;
   if (d && d.tagName === 'INPUT') { const t = document.createElement('textarea'); t.id = d.id; t.name = d.name; t.className = 'desc-p'; t.value = d.value; t.disabled = d.disabled; t.rows = 6; d.replaceWith(t); }
   if (E.unitat && /^uds?\.?$/i.test(E.unitat.value)) { const o = [...E.unitat.options].find((x) => x.value === 'ut'); if (o) { E.unitat.value = 'ut'; [...E.unitat.options].filter((x) => /^uds?\.?$/i.test(x.value)).forEach((x) => x.remove()); } }
-  const fac = () => { const pl = E.plantilla; if (pl) pl.closest('.fld').style.display = esFacana(E.obraId && E.obraId.value, p) ? '' : 'none'; };
-  if (E.plantilla) { E.plantilla.disabled = true; const lb = E.plantilla.closest('.fld').querySelector('label'); if (lb) lb.textContent = 'Tipus de feina de façana (ve d\'Estudis)'; }
-  fac(); if (E.obraId) E.obraId.addEventListener('change', fac);
+  // El tipus de feina de façana només serveix a Estudis (rendiments i personal previst): a l'obra no es veu i es conserva tal com és
+  if (E.plantilla) { E.plantilla.disabled = true; E.plantilla.closest('.fld').style.display = 'none'; }
   const a = E.amidament, v = E.amidamentVigent;
   if (a && v) {
     if (v.value === '') v.value = a.value;
