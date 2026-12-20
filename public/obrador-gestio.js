@@ -27,10 +27,10 @@ Object.assign(M,{
   {k:"obraId",l:"Obra",tp:"obra",req:1},{k:"codi",l:"Codi",tp:"code",req:1,ph:"PC.01"},
   {k:"capitol",l:"Capítol",tp:"text",ph:"Tria'l o escriu-ne un de nou"},{k:"descripcio",l:"Descripció",tp:"text",req:1,w:1},
   {k:"estat",l:"Estat",tp:"sel",o:["Proposat","Presentat al client","Aprovat","Rebutjat","Executat"]},{k:"unitat",l:"Unitat",tp:"sel",o:UNITATS},
-  {k:"amidament",l:"Amidament",tp:"num"},{k:"preuVenda",l:"Preu de venda (€/ut)",tp:"money",d:2},{k:"costUnit",l:"Cost previst (€/ut)",tp:"money",d:2},
+  {k:"amidament",l:"Amidament inicial",tp:"num"},{k:"amidamentVigent",l:"Amidament vigent",tp:"num"},{k:"preuVenda",l:"Preu de venda (€/ut)",tp:"money",d:2},{k:"costUnit",l:"Cost previst (€/ut)",tp:"money",d:2},
   {k:"executat",l:"Executat acumulat (ut)",tp:"num"},{k:"costReal",l:"Altres costos reals (€) — a més de les factures",tp:"money"},
   {k:"data",l:"Data",tp:"date"},{k:"dies",l:"Impacte en termini (dies)",tp:"num"},{k:"notes",l:"Notes",tp:"area",w:1}],
-  cols:["codi","descripcio","unitat","amidament",{l:"Preu",num:1,f:o=>MF2.format(+o.preuVenda||0)},{l:"Import",num:1,f:o=>fmtM(o.import)},
+  cols:["codi","descripcio","unitat","amidament","amidamentVigent",{l:"Preu",num:1,f:o=>MF2.format(+o.preuVenda||0)},{l:"Import",num:1,f:o=>fmtM(o.import)},
    {l:"% exec.",f:o=>progHtml(ptc(o).pct)},{l:"Produït",num:1,f:o=>fmtM(ptc(o).produit)},{l:"Marge final prev.",num:1,f:o=>pctHtml(ptc(o).margeF)},"estat"]},
  ofertes:{t:"Comparatius d'ofertes",s:"oferta",tit:"proveidor",camps:[
   {k:"comparatiu",l:"Concepte a comparar",tp:"text",req:1,w:1,ph:"Repicat i estucat façana nord"},

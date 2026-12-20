@@ -66,7 +66,7 @@ function fitxaPartida() {
 /* Si el vigent és igual que l'inicial no es desa a part: així, si l'inicial canvia (importació, BC3), el vigent el segueix */
 const _saveAmV = save;
 save = function (col, id, obj) {
-  if (col === 'partides' && obj && obj.amidamentVigent != null && obj.amidamentVigent !== '' && +obj.amidamentVigent === (+obj.amidament || 0)) obj = { ...obj, amidamentVigent: null };
+  if ((col === 'partides' || col === 'modificats') && obj && obj.amidamentVigent != null && obj.amidamentVigent !== '' && +obj.amidamentVigent === (+obj.amidament || 0)) obj = { ...obj, amidamentVigent: null };
   return _saveAmV(col, id, obj);
 };
 document.addEventListener('change', (e) => { if (e.target.id === 'fld-obraId') capLlista(); });
@@ -88,9 +88,23 @@ listHtml = function (mk, fo) {
   const gr = [...capsObra(fo), ''].map((c) => ({ c, ps: rows.filter((p) => (p.capitol || '') === c) })).filter((g) => g.ps.length || (g.c && !q && mk === 'partides'));
   const cos = gr.map((g) => { const t = g.ps.map(ptc), v = sum(t, (x) => x.venda);
     return `<tr class="cap"><td colspan="${cols.length}">${esc(g.c || SENSE_CAP)} <span class="small" style="font-weight:400">· ${g.ps.length} ${g.ps.length === 1 ? 'partida' : 'partides'} · venda ${fmtM(v)} · cost previst ${MF2.format(sum(t, (x) => x.costPrev))} · produït ${MF2.format(sum(t, (x) => x.produit))}</span></td></tr>`
-      + g.ps.map((r) => `<tr data-act="edit" data-mk="${mk}" data-id="${esc(r.id)}">${cols.map((c, k) => { const x = cellVal(mk, c, r); return `<td class="${x.num ? 'num' : ''} ${k === 0 || c === 'descripcio' ? 't-main' : ''}">${x.h}</td>`; }).join('')}</tr>`).join(''); }).join('');
+      + g.ps.map((r) => `<tr data-act="edit" data-mk="${mk}" data-id="${esc(r.id)}">${cols.map((c, k) => { const x = c === 'amidamentVigent' && CANWRITE ? { h: `<input class="ed" data-act="amVig" data-col="av" data-mk="${mk}" data-id="${esc(r.id)}" id="av-${esc(r.id)}" inputmode="decimal" autocomplete="off" aria-label="Amidament vigent de ${esc(r.codi || '')}" value="${esc(fmtAm(amV(r)))}">`, num: 1 } : cellVal(mk, c, r); return `<td class="${x.num ? 'num' : ''} ${k === 0 || c === 'descripcio' ? 't-main' : ''}">${x.h}</td>`; }).join('')}</tr>`).join(''); }).join('');
   return h.slice(0, i) + `<div class="tw"><table><thead><tr>${cols.map((c) => { const x = cap(c); return `<th class="${x.num ? 'num' : ''}">${esc(x.l.replace(/ \(.*\)$/, ''))}</th>`; }).join('')}</tr></thead><tbody>${cos || `<tr><td class="empty" colspan="${cols.length}">Cap resultat.</td></tr>`}</tbody></table></div>`;
 };
+
+/* Amidament vigent editable a la taula de l'obra: es desa en sortir del camp o amb Enter (passa a la línia següent) */
+document.addEventListener('change', async (e) => {
+  const t = e.target; if (!t.matches || !t.matches('input[data-act="amVig"]')) return;
+  const mk = t.dataset.mk, p = S[mk].find((x) => x.id === t.dataset.id); if (!p) return;
+  const n = llegeix(t.value);
+  if (n != null && (isNaN(n) || n < 0)) { toast("L'amidament vigent no és correcte."); t.value = fmtAm(amV(p)); return; }
+  const nou = n == null ? null : n; if ((nou == null ? +p.amidament || 0 : nou) === amV(p)) { t.value = fmtAm(amV(p)); return; }
+  const seg = () => document.activeElement && document.activeElement.id; await Promise.resolve(); const torna = seg();
+  const { id, ...r } = p;
+  try { await save(mk, id, { ...r, amidamentVigent: nou }); } catch (x) { return; }
+  logA(`Amidament vigent de ${p.codi || p.descripcio || ''} (${obraTxt(p.obraId)}): ${fmtAm(nou == null ? +p.amidament || 0 : nou)}`);
+  requestAnimationFrame(() => { const el = torna && document.getElementById(torna); if (el && document.activeElement !== el) { el.focus(); el.select && el.select(); } });
+});
 
 /* Gestió de capítols */
 function obreCaps(id) {

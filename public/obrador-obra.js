@@ -91,7 +91,7 @@ save = async function (col, id, obj) {
       const k = Object.keys(obj.prod).sort().pop(); if (k !== mesAra()) obj.executat = +obj.prod[k];
     } else if (!obj.__prod && Object.keys(pr).length) obj.prod = pr;
     delete obj.__prod;
-    if (col === 'modificats' && obj.codi != null) { obj.num = obj.codi; obj.import = r2((+obj.amidament || 0) * (+obj.preuVenda || 0)); obj.cost = r2((+obj.amidament || 0) * (+obj.costUnit || 0)); }
+    if (col === 'modificats' && obj.codi != null) { obj.num = obj.codi; obj.import = r2(amV(obj) * (+obj.preuVenda || 0)); obj.cost = r2(amV(obj) * (+obj.costUnit || 0)); }
   }
   return _saveX(col, id, obj);
 };
