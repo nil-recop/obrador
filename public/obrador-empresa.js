@@ -7,7 +7,7 @@
 .adm-rols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:0 0 16px}
 .adm-rols div{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--surface);font-size:12.5px}
 .adm-rols b{display:block;font-size:13.5px;margin-bottom:3px}
-.adm-link{display:flex;gap:8px;align-items:center;margin-top:8px}.adm-link input{flex:1;font-family:var(--f-mono,monospace);font-size:12px}
+.adm-link{display:flex;gap:8px;align-items:center;margin-top:8px}.adm-link input{flex:1;font-family:var(--f-mono,sans-serif);font-size:12px}
 .adm-acc{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .acces-empresa{display:block;width:100%;margin:6px 0;text-align:left}
 .acces-legal a{color:inherit}
