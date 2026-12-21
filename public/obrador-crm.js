@@ -18,7 +18,7 @@ const crmPot = () => !rolMeu() || CRM_ROLS.includes(rolAra()) || (CRM_ROLS_SENSE
   const ord = {}; Object.keys(ROL_NOM).forEach((k) => { ord[k] = ROL_NOM[k]; if (k === 'cap_produccio') ord.tecnic_estudis = "Tècnic/a d'estudis"; });
   if (!ord.tecnic_estudis) ord.tecnic_estudis = "Tècnic/a d'estudis";
   Object.keys(ROL_NOM).forEach((k) => delete ROL_NOM[k]); Object.assign(ROL_NOM, ord);
-  ROL_TXT.tecnic_estudis = "Porta el departament d'Estudis: licitacions i pressupostos, clients, embut comercial, estudis de costos i banc d'ofertes. Crea l'obra quan s'adjudica. No veu Obres ni Administració.";
+  ROL_TXT.tecnic_estudis = "Porta el departament d'Estudis: licitacions i pressupostos, clients, estudis de costos i banc d'ofertes. Crea l'obra quan s'adjudica. No veu Obres ni Administració.";
   ROL_TXT.cap_grup += " També Clients, si l'empresa no té tècnic d'estudis."; ROL_TXT.cap_obra += " També Clients, si l'empresa no té tècnic d'estudis.";
 })();
 const TEC_EST_VEU = new Set(['oportunitats', 'clients', 'embut', 'estudis', 'banc', 'competencia', 'facanes', 'ofertes', 'documents', 'privadesa', 'paperera', 'seguiments', 'client', 'lic', 'estudi', 'safata']);
@@ -40,7 +40,6 @@ M.seguiments = { t: 'Activitats', s: 'activitat', tit: 'text', camps: [
 Object.assign(TONE, { Pendent: TONE.Pendent || 'warn', Fet: 'ok' });
 DEPT.clients = 'Estudis'; DEPT.embut = 'Estudis'; DEPT.seguiments = 'Estudis';
 navAfegeix('Estudis', ['clients', 'Clients', 'M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM17 11h4M19 9v4'], 'oportunitats');
-navAfegeix('Estudis', ['embut', 'Embut comercial', 'M3 4h18l-7 8v6l-4 2v-8z'], 'clients');
 
 /* ---------- Relacions ---------- */
 const cliPerNom = (n) => { const k = nomNorm(n); return k ? S.clients.find((c) => nomNorm(c.nom) === k) || null : null; };
@@ -382,7 +381,7 @@ const _routeCrm = route;
 route = function () {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith('client-')) return { v: 'client', id: h.slice(7) };
-  if (h === 'embut') return { v: 'embut' };
+  if (h === 'embut') { history.replaceState(null, '', '#oportunitats'); return _routeCrm(); }
   if (esTecEst() && (!h || h === 'tauler')) return { v: 'oportunitats' };
   return _routeCrm();
 };

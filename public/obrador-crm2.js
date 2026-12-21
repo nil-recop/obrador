@@ -103,11 +103,18 @@ openForm = function (mk, id, def) {
 /* ---------- Historial (panell) ---------- */
 const HIST_ICO = { nota: '✎', canvi: '↻', act: '✓', crea: '+', doc: '▤' };
 let HIST_TOT = '';
+const histExtra = []; // altres mòduls hi afegeixen entrades (p. ex. correus d'Outlook): (col, r) => [entrades]
+const histBotons = []; // i botons a la capçalera: (col, r) => html
+function histItem(h) {
+  if (h.tipus === 'correu') return `<div class="h-correu"><i>✉</i><div><b>${esc(h.qui || '')}</b> <small>· ${fmtDT(h.d)} · ${h.enviat ? 'correu enviat' : 'correu rebut'}</small>
+    <div class="crm-ml"><b>${esc(h.text || '(sense assumpte)')}</b>${h.resum ? `<div>${esc(h.resum)}</div>` : ''}</div></div></div>`;
+  return `<div class="h-${esc(h.tipus)}"><i>${HIST_ICO[h.tipus] || '·'}</i><div><b>${esc(h.qui || '')}</b> <small>· ${fmtDT(h.d)}</small><div>${h.tipus === 'nota' ? `<span class="crm-nt">${esc(h.text)}</span>` : esc(h.text)}</div></div></div>`;
+}
 function histPanel(col, r) {
-  const hs = (r.hist || []).slice().sort((a, b) => String(b.d).localeCompare(String(a.d))), tot = HIST_TOT === r.id, vis = tot ? hs : hs.slice(0, 8);
-  return `<section class="panel"><h2>Historial</h2><div class="pb">
+  const hs = [...(r.hist || []), ...histExtra.flatMap((f) => f(col, r) || [])].sort((a, b) => String(b.d).localeCompare(String(a.d))), tot = HIST_TOT === r.id, vis = tot ? hs : hs.slice(0, 8);
+  return `<section class="panel"><h2>Historial<span class="sp"></span>${histBotons.map((f) => f(col, r) || '').join('')}</h2><div class="pb">
    ${CANWRITE ? `<div class="crm-nota"><textarea id="hn-${esc(r.id)}" rows="2" placeholder="Nota interna…" aria-label="Nota interna"></textarea><button class="btn sm" data-act="histNota" data-col="${col}" data-id="${esc(r.id)}">Desa la nota</button></div>` : ''}
-   ${hs.length ? `<div class="crm-hist">${vis.map((h) => `<div class="h-${esc(h.tipus)}"><i>${HIST_ICO[h.tipus] || '·'}</i><div><b>${esc(h.qui || '')}</b> <small>· ${fmtDT(h.d)}</small><div>${h.tipus === 'nota' ? `<span class="crm-nt">${esc(h.text)}</span>` : esc(h.text)}</div></div></div>`).join('')}</div>
+   ${hs.length ? `<div class="crm-hist">${vis.map(histItem).join('')}</div>
      ${hs.length > 8 && !tot ? `<button class="btn sm" data-act="histTot" data-id="${esc(r.id)}">Mostra-ho tot (${hs.length})</button>` : ''}` : '<div class="muted">Encara no hi ha res a l\'historial.</div>'}</div></section>`;
 }
 async function histNota(col, id) {
@@ -189,26 +196,55 @@ function embInformes(ls) {
    <section class="panel"><h2>Per què perdem</h2><div class="pb">${mt.length ? mt.sort((a, b) => b[1] - a[1]).map(([m, n]) => `<div class="crm-mot"><span>${esc(m)}</span><span class="b"><i style="width:${n / mx * 100}%"></i></span><b>${n}</b></div>`).join('') : '<div class="muted">Encara no hi ha cap perduda amb motiu.</div>'}
     ${sense ? `<div class="small" style="margin-top:8px">${sense} ${sense === 1 ? 'perduda' : 'perdudes'} sense motiu.</div>` : ''}</div></section></div>`;
 }
+/* ---------- Licitacions i pressupostos: una sola pàgina amb vistes (com Odoo) ---------- */
+const EMB_TANC = ['Perduda', 'Desestimada'];
+const embText = (l) => { const c = clientDe(l); return [l.nom, l.codiEstudi, c && c.nom, l.client, l.organ, l.expedient, l.etiquetes, l.responsable].filter(Boolean).join(' ').toLowerCase(); };
+function embLlista(ls) {
+  const st = mv('oportunitats'), rows = ls.filter((l) => !st.estat || (l.estat || 'Detectada') === st.estat)
+    .sort((a, b) => String(b.codiEstudi || '').localeCompare(String(a.codiEstudi || ''), 'ca', { numeric: true }) || String(a.nom || '').localeCompare(String(b.nom || ''), 'ca'));
+  const dat = (l) => dataDec(l);
+  return `<div class="tw"><table><thead><tr><th>Codi</th><th>Nom</th><th>Tipus</th><th>Responsable</th><th>Decisió prevista</th><th class="num">Import</th><th class="num">Probabilitat</th><th>Activitat</th><th>Estat</th></tr></thead><tbody>
+  ${rows.map((l) => { const c = clientDe(l), a = actDe(l), to = actTo(a), tanc = EMB_TANC.includes(l.estat) || l.estat === 'Adjudicada';
+    return `<tr data-act="crmLic" data-id="${esc(l.id)}"><td style="white-space:nowrap"><span class="code">${esc(l.codiEstudi || '—')}</span></td>
+     <td class="t-main">${esc(l.nom || '')}${+l.prioritat ? ' ' + estrelles(+l.prioritat) : ''}<span style="display:block;font-size:12.5px;color:var(--muted);font-weight:400">${esc(c ? c.nom : l.client || l.organ || '')}</span></td>
+     <td style="white-space:nowrap">${esPrivat(l) ? 'Obra privada' : 'Licitació pública'}</td><td>${esc(l.responsable || '—')}</td>
+     <td>${dat(l) ? `<span class="${!tanc && dat(l) < today() ? 'crm-tard' : ''}">${fmtD(dat(l))}</span>` : '—'}</td>
+     <td class="num">${crmImp(l) ? fmtM(crmImp(l)) : '—'}</td><td class="num">${tanc ? '—' : fmtN(crmProb(l), 0) + '%'}</td>
+     <td>${tanc ? '' : `<span class="crm-clk c-${to}">◷ ${a ? (to === 'avui' ? 'avui' : fmtD(a.data)) : ''}</span>${a ? ` <span class="muted" style="font-size:13px">${esc(a.tipus || '')}</span>` : ''}`}</td>
+     <td>${pill(l.estat || 'Detectada')}</td></tr>`; }).join('') || '<tr><td colspan="9" class="empty">Cap resultat amb aquests filtres.</td></tr>'}</tbody></table></div>`;
+}
 embutHtml = function () {
-  const ls = embFiltra(), any = today().slice(0, 4);
+  const st = mv('oportunitats'), q = String(st.q || '').trim().toLowerCase();
+  const base = embFiltra(), ls = q ? base.filter((l) => embText(l).includes(q)) : base, any = today().slice(0, 4);
   const obertes = ls.filter((l) => ['Detectada', 'En estudi', 'Ofertada'].includes(l.estat || 'Detectada')), pond = (a) => sum(a, (l) => crmImp(l) * crmProb(l) / 100);
   const anyDe = (l) => String(l.obertura || l.presentacio || l.actualitzat || '').slice(0, 4) === any;
   const adjA = ls.filter((l) => l.estat === 'Adjudicada' && anyDe(l)), perdA = ls.filter((l) => l.estat === 'Perduda' && anyDe(l));
   const tard = obertes.filter((l) => actTo(actDe(l)) === 'tard').length, sense = obertes.filter((l) => !actDe(l)).length;
   const k = (l, v, s) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
   const resps = [...new Set(S.oportunitats.map((l) => l.responsable).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ca'));
-  return `<div class="head"><div><div class="eyebrow">Estudis</div><h1>Embut comercial</h1></div><span class="sp"></span>
-   <div class="seg">${[['tauler', 'Tauler'], ['previsio', 'Previsió'], ['informes', 'Informes']].map(([v, t]) => `<button data-act="embVista" data-v="${v}" class="${EMB.vista === v ? 'on' : ''}">${t}</button>`).join('')}</div>
-   ${CANWRITE ? '<button class="btn pri" data-act="new" data-mk="oportunitats">+ Licitació o pressupost</button>' : ''}</div>
-  <div class="tools"><div class="seg">${[['', 'Totes'], ['pub', 'Licitacions públiques'], ['priv', 'Obres privades']].map(([v, t]) => `<button data-act="crmEmb" data-v="${v}" class="${CRM_EMB === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+  const nTipus = (v) => S.oportunitats.filter((l) => !v || (v === 'priv' ? esPrivat(l) : !esPrivat(l))).length;
+  const tanc = ls.filter((l) => EMB_TANC.includes(l.estat));
+  const estF = (M.oportunitats.camps.find((f) => f.k === 'estat') || { o: [] }).o;
+  const cos = EMB.vista === 'previsio' ? embPrevisio(ls) : EMB.vista === 'informes' ? embInformes(ls) : EMB.vista === 'llista' ? embLlista(ls)
+    : embTauler(ls) + (tanc.length ? `<div class="small" style="margin-top:10px">${['Perduda', 'Desestimada'].map((e) => { const n = tanc.filter((l) => l.estat === e).length; return n ? `<a href="#" data-act="embTanc" data-v="${e}">${n} ${e === 'Perduda' ? (n === 1 ? 'perduda' : 'perdudes') : (n === 1 ? 'desestimada' : 'desestimades')}</a>` : ''; }).filter(Boolean).join(' i ')} a la llista.</div>` : '');
+  return `<div class="head"><div><div class="eyebrow">Estudis</div><h1>Licitacions i pressupostos</h1></div><span class="sp"></span>
+   <a class="btn" href="https://contractaciopublica.cat/ca/cerca-avancada" target="_blank" rel="noopener">Cerca a la PSCP</a><a class="btn" href="https://contrataciondelestado.es/wps/portal/licitaciones" target="_blank" rel="noopener">Cerca a la PLACSP</a><a class="btn" href="#competencia">Competència</a>
+   ${CANWRITE ? '<button class="btn pri" data-act="new" data-mk="oportunitats">+ Nova licitació o pressupost</button>' : ''}</div>
+  <div class="tools"><div class="seg">${[['', 'Totes'], ['pub', 'Licitacions públiques'], ['priv', 'Obres privades']].map(([v, t]) => `<button data-act="crmEmb" data-v="${v}" class="${CRM_EMB === v ? 'on' : ''}">${t} <span class="crm-n">${nTipus(v)}</span></button>`).join('')}</div>
+   <input type="search" id="q-oportunitats" style="width:230px" placeholder="Cerca per nom, codi, client o etiqueta…" value="${esc(st.q || '')}" data-bind="q" data-mk="oportunitats" aria-label="Cerca">
    <button class="btn ${EMB.meves ? 'pri' : ''}" data-act="embMeves">Les meves</button>
-   <select id="emb-resp" aria-label="Filtra per responsable"><option value="">Tots els responsables</option>${resps.map((r) => `<option ${r === EMB.resp ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></div>
+   <select id="emb-resp" aria-label="Filtra per responsable"><option value="">Tots els responsables</option>${resps.map((r) => `<option ${r === EMB.resp ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
+   ${EMB.vista === 'llista' ? `<select id="fe-oportunitats" data-bind="estat" data-mk="oportunitats" aria-label="Filtra per estat"><option value="">Tots els estats</option>${estF.map((o) => `<option ${o === st.estat ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : ''}
+   <span style="flex:1"></span>
+   <div class="seg emb-vistes">${[['tauler', 'Tauler'], ['llista', 'Llista'], ['previsio', 'Previsió'], ['informes', 'Informes']].map(([v, t]) => `<button data-act="embVista" data-v="${v}" class="${EMB.vista === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>
   <div class="kpis">${k('En joc', fmtM(sum(obertes, crmImp)), `${obertes.length} sense resultat encara`)}
    ${k(`Import ponderat ${crmI("Import de cada licitació o pressupost multiplicat per la seva probabilitat. Si no se n'ha posat cap, se'n suggereix una: a «Ofertada», la nostra taxa d'èxit amb aquell client (o la general); a les altres fases, 10 % detectada i 25 % en estudi.")}`, fmtM(pond(obertes)), 'El que és raonable esperar-ne')}
    ${k('Activitats', tard ? `<span class="crm-tard">${tard}</span>` : '0', `${tard === 1 ? 'va tard' : 'van tard'}${sense ? ` · ${sense} sense cap activitat` : ''}`)}
    ${k(`Taxa d'èxit del ${any}`, adjA.length + perdA.length ? fmtN(adjA.length / (adjA.length + perdA.length) * 100, 0) + '%' : '—', `${adjA.length} ${adjA.length === 1 ? 'guanyada' : 'guanyades'} de ${adjA.length + perdA.length} · ${fmtM(sum(adjA, crmImp))}`)}</div>
-  ${EMB.vista === 'previsio' ? embPrevisio(ls) : EMB.vista === 'informes' ? embInformes(ls) : embTauler(ls)}`;
+  ${cos}`;
 };
+const _listEmb = listPage;
+listPage = function (mk) { return mk === 'oportunitats' ? embutHtml() : _listEmb(mk); };
 
 /* ---------- Arrossegar ---------- */
 let EMB_DRAG = null;
@@ -231,6 +267,7 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-act]'); if (!a) return; const t = a.dataset.act;
   if (t === 'embVista') { EMB.vista = a.dataset.v; paint(); }
   else if (t === 'embMeves') { EMB.meves = !EMB.meves; paint(); }
+  else if (t === 'embTanc') { e.preventDefault(); EMB.vista = 'llista'; mv('oportunitats').estat = a.dataset.v; paint(); }
   else if (t === 'perdDesa') perdDesa(a.dataset.id);
   else if (t === 'segFetOk') segFetOk(a.dataset.id, false);
   else if (t === 'segFetSeg') segFetOk(a.dataset.id, true);
@@ -249,6 +286,9 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .crm-clk{font-size:12.5px;font-weight:600}.crm-clk.c-tard{color:var(--bad)}.crm-clk.c-avui{color:var(--warn)}.crm-clk.c-prog{color:var(--ok)}.crm-clk.c-cap{color:#aab3bb}
 .crm-bar{height:6px;border-radius:3px;background:#cfd5da;display:flex;overflow:hidden;margin:-2px 0 8px}.crm-bar i{display:block}
 .bk-tard{background:var(--bad)}.bk-avui{background:var(--warn)}.bk-prog{background:var(--ok)}.bk-cap{background:#cfd5da}
+
+.crm-n{color:var(--muted);font-size:12.5px;margin-left:2px}.seg .on .tools:has(.emb-vistes){flex-wrap:wrap}
+.crm-n{color:inherit;opacity:.75}
 .crm-pond{font-size:12.5px;color:var(--muted);margin:-4px 0 8px;font-variant-numeric:tabular-nums}
 .crm-col.over,[data-embf].over{outline:2px dashed var(--link);outline-offset:-2px}
 .crm-perd{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.crm-perd div{border:2px dashed #b9c1c8;border-radius:6px;padding:14px;text-align:center;color:var(--muted);font-size:13.5px}
@@ -262,5 +302,6 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .crm-hist{border-left:2px solid var(--line);margin-left:9px;padding-left:0;margin-bottom:8px}.crm-hist>div{display:grid;grid-template-columns:22px 1fr;gap:8px;margin:0 0 12px -11px;font-size:14px}
 .crm-hist i{width:20px;height:20px;border-radius:50%;background:var(--surface);border:1px solid var(--line);font-style:normal;font-size:11px;display:grid;place-items:center;color:var(--muted)}
 .crm-hist .h-nota i{border-color:var(--accent);color:var(--warn)}.crm-hist .h-act i{border-color:var(--ok);color:var(--ok)}.crm-hist small{color:var(--muted)}
+.crm-hist .h-correu i{border-color:var(--link);color:var(--link)}.crm-ml{background:var(--sunk);border-radius:4px;padding:6px 8px;margin-top:2px}.crm-ml div{color:var(--muted);font-size:13.5px}
 .crm-nt{display:inline-block;background:#fff6dc;border-radius:4px;padding:2px 6px;white-space:pre-wrap}
 </style>`);

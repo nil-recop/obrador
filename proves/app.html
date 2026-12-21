@@ -142,6 +142,19 @@ window.fetch = async (u, o = {}) => {
   if (p === '/rest/v1/rpc/obrador_ute_dades') return js(window.UTE ? [{ id: 'e3', nom: 'UTE Prova', nif: 'U1', estat: 'activa', pct: 80, socis: [], docs: window.UTE_DOCS }] : []);
   if (p.startsWith('/rest/v1/rpc/')) return new Response(null, { status: 204 });
   if (p === '/functions/v1/obrador-ia') { window.IA_CRIDES.push(b); const r = window.IA_RESP[b.tasca]; await new Promise((ok) => setTimeout(ok, 300)); return new Response('   ' + JSON.stringify(r ? { ok: true, resultat: typeof r === 'function' ? r(b) : r } : { ok: false, error: 'Sense resposta de prova.' })); }
+  if (p === '/functions/v1/obrador-correu') { // Outlook simulat
+    window.CORREU_CRIDES = (window.CORREU_CRIDES || []).concat([b]); const jo = 'nil@empresaprova.cat';
+    if (b.accio === 'estat') return js({ configurat: true, connectat: !!localStorage.OUTLOOK, correu: localStorage.OUTLOOK ? jo : null });
+    if (b.accio === 'inici') { localStorage.OUTLOOK = 1; return js({ url: location.pathname + location.search + '#clients?outlook=ok' }); }
+    if (b.accio === 'desconnecta') { delete localStorage.OUTLOOK; return js({ ok: true }); }
+    if (b.accio === 'envia') { (window.ENVIATS = window.ENVIATS || []).push(b); return js({ ok: true }); }
+    if (b.accio === 'llista') { const a = (b.adreces || [])[0]; if (!a) return js({ correus: [] }); const d = (n, h) => new Date(Date.now() - n * 864e5 - (h || 0) * 36e5).toISOString();
+      return js({ correu: jo, correus: [
+        { id: 'm1', assumpte: 'RE: Oferta edifici 24 habitatges', resum: "Bon dia, hem revisat l'oferta. Ens podríeu ajustar el capítol de fusteria exterior? La resta ens encaixa.", de: a, deNom: 'Marta Soler Vila', per: [jo], data: d(1, 3), enviat: false },
+        { id: 'm2', assumpte: 'Oferta edifici 24 habitatges', resum: "Benvolguda Marta, us adjuntem l'oferta per a l'edifici plurifamiliar de 24 habitatges. Quedem a la vostra disposició.", de: jo, deNom: 'Prova Admin', per: [a], data: d(6, 1), enviat: true },
+        { id: 'm3', assumpte: 'Visita a la parcel·la', resum: 'Us va bé dimarts a les 10 h per visitar la parcel·la amb la direcció facultativa?', de: a, deNom: 'Marta Soler Vila', per: [jo], data: d(12), enviat: false }] }); }
+    return js({ error: 'Acció desconeguda.' }, 400);
+  }
   if (p.startsWith('/functions/v1/')) { window.CRIDES.push(JSON.stringify(b)); return js({ user_id: 'u2', token: 'abc123', tipus: 'invite', empresa: 'e9' }); }
   if (p.endsWith('obrador_empremta')) return js([...files.values()].map((x) => x.id + x.versio).join());
   if (p.startsWith('/storage/v1/object/sign')) return js(b.paths.map((x) => ({ path: x, signedURL: '/object/sign/obrador/' + x + '?token=t' })));
