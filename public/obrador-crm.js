@@ -32,10 +32,10 @@ M.clients = { t: 'Clients', s: 'client', tit: 'nom', sort: 'nom', camps: [
   { k: 'responsable', l: 'Responsable comercial', tp: 'membre', info: "La persona de l'empresa que porta la relació amb aquest client." },
   { k: 'notes', l: 'Notes', tp: 'area', w: 1 }], cols: ['nom', 'tipus'] };
 S.seguiments = []; COLS.push('seguiments');
-M.seguiments = { t: 'Seguiments', s: 'seguiment', tit: 'text', camps: [
+M.seguiments = { t: 'Activitats', s: 'activitat', tit: 'text', camps: [
   { k: 'clientId', l: 'Client', tp: 'cliSel', req: 1 }, { k: 'oportunitatId', l: 'Licitació o pressupost', tp: 'licSel' },
   { k: 'tipus', l: 'Què cal fer', tp: 'sel', o: SEG_TIPUS }, { k: 'data', l: 'Quan', tp: 'date', req: 1 },
-  { k: 'qui', l: 'Qui ho fa', tp: 'membre', info: 'Li sortirà a la safata.' }, { k: 'estat', l: 'Estat', tp: 'sel', o: ['Pendent', 'Fet'] },
+  { k: 'qui', l: 'Qui la fa', tp: 'membre', info: 'Li sortirà a la safata.' }, { k: 'estat', l: 'Estat', tp: 'sel', o: ['Pendent', 'Fet'] },
   { k: 'text', l: 'Detall', tp: 'area', w: 1, req: 1 }], cols: ['data', 'text', 'qui', 'estat'] };
 Object.assign(TONE, { Pendent: TONE.Pendent || 'warn', Fet: 'ok' });
 DEPT.clients = 'Estudis'; DEPT.embut = 'Estudis'; DEPT.seguiments = 'Estudis';
@@ -54,7 +54,15 @@ function clientDe(r, col) {
 }
 const CRM_PROB = { Detectada: 10, 'En estudi': 25, Ofertada: 40, Adjudicada: 100, Perduda: 0, Desestimada: 0 };
 const crmImp = (l) => +l.import || +l.pbl || +l.pem || 0;
-const crmProb = (l) => { const e = l.estat || 'Detectada'; if (['Adjudicada', 'Perduda', 'Desestimada'].includes(e)) return CRM_PROB[e]; return l.probabilitat != null && l.probabilitat !== '' ? +l.probabilitat : CRM_PROB[e] ?? 10; };
+const crmProbMa = (l) => l.probabilitat != null && l.probabilitat !== '';
+/* Probabilitat suggerida: a «Ofertada», la nostra taxa d'èxit amb aquest client (3 resultats o més) o la general (5 o més); si no, la de la fase. */
+function crmProbSug(l) {
+  const e = l.estat || 'Detectada'; if (e !== 'Ofertada') return CRM_PROB[e] ?? 10;
+  const taxa = (ls) => { const a = ls.filter((x) => x.estat === 'Adjudicada').length, p = ls.filter((x) => x.estat === 'Perduda').length; return a + p ? [a / (a + p), a + p] : [0, 0]; };
+  const c = clientDe(l), [tc, nc] = c ? taxa(S.oportunitats.filter((x) => x.id !== l.id && clientDe(x) === c)) : [0, 0]; if (nc >= 3) return Math.round(tc * 100);
+  const [tg, ng] = taxa(S.oportunitats.filter((x) => x.id !== l.id)); return ng >= 5 ? Math.round(tg * 100) : CRM_PROB[e];
+}
+const crmProb = (l) => { const e = l.estat || 'Detectada'; if (['Adjudicada', 'Perduda', 'Desestimada'].includes(e)) return CRM_PROB[e]; return crmProbMa(l) ? +l.probabilitat : crmProbSug(l); };
 function crmHist(c) {
   const lics = S.oportunitats.filter((l) => clientDe(l) === c), obs = S.obres.filter((o) => clientDe(o, 'obres') === c), ids = new Set(obs.map((o) => o.id));
   const fes = (S.emeses || []).filter((f) => ids.has(f.obraId) && (typeof feViva !== 'function' || feViva(f)));
@@ -108,7 +116,7 @@ openForm = function (mk, id, def) {
   if (mk === 'seguiments' && !id) def = { estat: 'Pendent', qui: meuNom(), data: today(), tipus: 'Trucada', ...(def || {}) };
   CRM_FORM = r ? { ...r } : { ...(def || {}) };
   try { _openCrm(mk, id, def); } finally { CRM_FORM = null; }
-  const h = $('#drawerHost h3'); if (h && !id && (mk === 'clients' || mk === 'seguiments')) h.textContent = mk === 'clients' ? 'Client nou' : 'Seguiment nou';
+  const h = $('#drawerHost h3'); if (h && !id && (mk === 'clients' || mk === 'seguiments')) h.textContent = mk === 'clients' ? 'Client nou' : 'Activitat nova';
 };
 function crmContOps(fm) {
   const s = fm.elements.contacte; if (!s || s.tagName !== 'SELECT') return;
@@ -179,8 +187,8 @@ async function crmDesaForm(fm, mk) {
   if (mk === 'clients' && !body.contactes) body.contactes = [];
   if (mk === 'seguiments' && body.estat === 'Fet' && (!prev || prev.estat !== 'Fet')) { body.fetData = today(); body.fetPer = meuNom(); }
   try { await save(mk, nid, body); } catch (e) { return; }
-  logA(mk === 'clients' ? `${prev ? 'Client actualitzat' : 'Client nou'}: ${o.nom}` : `${prev ? 'Seguiment actualitzat' : 'Seguiment nou'}: ${o.text}`);
-  closeDrawer(); toast(prev ? 'Canvis desats.' : mk === 'clients' ? 'Client creat.' : 'Seguiment creat.');
+  logA(mk === 'clients' ? `${prev ? 'Client actualitzat' : 'Client nou'}: ${o.nom}` : `${prev ? 'Activitat actualitzada' : 'Activitat nova'}: ${o.text}`);
+  closeDrawer(); toast(prev ? 'Canvis desats.' : mk === 'clients' ? 'Client creat.' : 'Activitat creada.');
   if (mk === 'clients' && !prev) location.hash = 'client-' + nid;
 }
 
@@ -218,7 +226,7 @@ function crmTaula() {
   const cs = cliOrd().filter((c) => (!CRMQ.tipus || c.tipus === CRMQ.tipus) && (!q || [c.nom, c.nif, c.tipus, ...(c.contactes || []).map((x) => x.nom)].some((v) => nomNorm(v).includes(q))));
   if (!S.clients.length) return emptyHtml('Encara no hi ha cap client', "Afegeix-ne un o porta al directori els que ja surten a les licitacions i a les obres.");
   if (!cs.length) return '<div class="empty">Cap client coincideix amb la cerca.</div>';
-  return `<div class="tw"><table><thead><tr><th>Client</th><th>Persones de contacte</th><th class="num">Licitacions i pressupostos</th><th class="num">Adjudicades</th><th class="num">Obres</th><th class="num">Facturat</th><th class="num">Pendent de cobrar</th><th>Proper seguiment</th></tr></thead><tbody>
+  return `<div class="tw"><table><thead><tr><th>Client</th><th>Persones de contacte</th><th class="num">Licitacions i pressupostos</th><th class="num">Adjudicades</th><th class="num">Obres</th><th class="num">Facturat</th><th class="num">Pendent de cobrar</th><th>Propera activitat</th></tr></thead><tbody>
   ${cs.map((c) => { const h = crmHist(c), cn = c.contactes || []; return `<tr data-act="crmObre" data-id="${esc(c.id)}"><td class="t-main">${esc(c.nom)}<span class="l2" style="display:block;font-size:12px;color:var(--muted)">${esc(c.tipus || '')}</span></td>
     <td>${cn.length ? esc(cn[0].nom) + (cn.length > 1 ? ` <span class="muted">+${cn.length - 1}</span>` : '') : '<span class="muted">—</span>'}</td>
     <td class="num">${h.lics.length}${h.vives.length ? `<span class="l2" style="display:block;font-size:12px;color:var(--muted)">${h.vives.length} en curs</span>` : ''}</td>
@@ -233,7 +241,7 @@ function clientsHtml() {
    ${CANWRITE && solts.length ? `<button class="btn" data-act="crmPorta">Porta-hi els clients de licitacions i obres <span class="code">${solts.length}</span></button>` : ''}
    ${CANWRITE ? '<button class="btn pri" data-act="new" data-mk="clients">+ Client nou</button>' : ''}</div>
   <div class="kpis">${k('Clients', S.clients.length, `${S.clients.filter((c, i) => hs[i].vives.length).length} amb licitacions o pressupostos en curs`)}
-   ${k('Seguiments pendents', pend.length, tard.length ? `<span class="crm-tard">${tard.length} fora de data</span>` : 'Cap fora de data')}
+   ${k('Activitats pendents', pend.length, tard.length ? `<span class="crm-tard">${tard.length} fora de data</span>` : 'Cap fora de data')}
    ${k('Contractat', fmtM(sum(hs, (h) => h.contractat)), 'Obres dels clients del directori')}
    ${k('Pendent de cobrar', fmtM(sum(hs, (h) => h.pend)), `Vençut: ${fmtM(sum(hs, (h) => h.vencut))}`)}</div>
   <div class="tools"><input type="search" id="crm-q" placeholder="Cerca per nom, NIF o persona de contacte…" value="${esc(CRMQ.q)}" aria-label="Cerca clients">
@@ -247,7 +255,7 @@ document.addEventListener('change', (e) => { if (e.target.id === 'crm-t') { CRMQ
 function segFila(s, ambClient) {
   const c = S.clients.find((x) => x.id === s.clientId), l = s.oportunitatId && S.oportunitats.find((x) => x.id === s.oportunitatId), p = segPend(s), tard = p && s.data && s.data < today();
   const on = [ambClient && c ? `<a href="#client-${esc(c.id)}">${esc(c.nom)}</a>` : '', l ? `<a href="#lic-${esc(l.id)}">${esc(l.codiEstudi || l.nom || '')}</a>` : ''].filter(Boolean).join(' · ');
-  return `<div class="sf-row t-${!p ? 'ok' : tard ? 'bad' : 'info'}"><div><b>${esc(s.tipus || 'Seguiment')}</b> ${esc(s.text || '')}<div class="s">${p ? `<span class="${tard ? 'crm-tard' : ''}">${fmtD(s.data)}</span>` : `Fet ${s.fetData ? fmtD(s.fetData) : ''}`} · ${esc((p ? s.qui : s.fetPer || s.qui) || '—')}${on ? ' · ' + on : ''}</div></div>
+  return `<div class="sf-row t-${!p ? 'ok' : tard ? 'bad' : 'info'}"><div><b>${esc(s.tipus || 'Activitat')}</b> ${esc(s.text || '')}<div class="s">${p ? `<span class="${tard ? 'crm-tard' : ''}">${fmtD(s.data)}</span>` : `Fet ${s.fetData ? fmtD(s.fetData) : ''}`} · ${esc((p ? s.qui : s.fetPer || s.qui) || '—')}${on ? ' · ' + on : ''}</div></div>
    <div class="bts"><button class="btn sm" data-act="edit" data-mk="seguiments" data-id="${esc(s.id)}">Obre</button>${p && CANWRITE ? `<button class="btn sm pri" data-act="segFet" data-id="${esc(s.id)}">Fet</button>` : ''}</div></div>`;
 }
 function clientHtml(id) {
@@ -261,7 +269,7 @@ function clientHtml(id) {
   const fObra = (o) => { const fs = h.fes.filter((f) => f.obraId === o.id).map(feTot); return { fac: sum(fs, (x) => x.total), pend: sum(fs, (x) => x.pend) }; };
   return `<div class="crumb"><a href="#clients">Clients</a> / ${esc(c.nom)}</div>
   <div class="head"><div><div class="eyebrow">Estudis · ${esc(c.tipus || 'Client')}</div><h1>${esc(c.nom)}</h1></div><span class="sp"></span>
-   ${CANWRITE ? `<button class="btn" data-act="new" data-mk="seguiments" data-def='${esc(JSON.stringify({ clientId: c.id }))}'>+ Seguiment</button><button class="btn" data-act="new" data-mk="oportunitats" data-def='${def}'>+ Licitació o pressupost</button><button class="btn pri" data-act="edit" data-mk="clients" data-id="${esc(c.id)}">Edita</button>` : ''}</div>
+   ${CANWRITE ? `<button class="btn" data-act="new" data-mk="seguiments" data-def='${esc(JSON.stringify({ clientId: c.id }))}'>+ Activitat</button><button class="btn" data-act="new" data-mk="oportunitats" data-def='${def}'>+ Licitació o pressupost</button><button class="btn pri" data-act="edit" data-mk="clients" data-id="${esc(c.id)}">Edita</button>` : ''}</div>
   <div class="kpis" style="grid-template-columns:repeat(5,minmax(0,1fr))">${k('Licitacions i pressupostos', h.lics.length, h.vives.length ? `${h.vives.length} en curs · ${fmtM(sum(h.vives, crmImp))}` : 'Cap en curs')}
    ${k(`Taxa d'èxit ${crmI("Adjudicades sobre les que ja tenen resultat (adjudicades i perdudes). No compten les desestimades ni les que encara estan en curs.")}`, h.exit == null ? '—' : fmtN(h.exit * 100, 0) + '%', `${h.adj.length} adjudicades de ${h.adj.length + h.perd.length} amb resultat`)}
    ${k('Contractat', fmtM(h.contractat), `${h.obs.length} ${h.obs.length === 1 ? 'obra' : 'obres'}`)}
@@ -273,9 +281,9 @@ function clientHtml(id) {
    <section class="panel"><h2>Obres</h2><div class="pb">${h.obs.length ? `<div class="tw"><table><thead><tr><th>Obra</th><th>Estat</th><th class="num">Contractat</th><th class="num">Facturat</th><th class="num">Pendent de cobrar</th></tr></thead><tbody>
     ${h.obs.map((o) => { const x = fObra(o); return `<tr data-act="goObra" data-id="${esc(o.id)}"><td class="t-main"><span class="code">${esc(o.codi || '')}</span> ${esc(o.nom || '')}</td><td>${pill(o.estat)}</td><td class="num">${fmtM(o.pressupost)}</td><td class="num">${x.fac ? fmtM(x.fac) : '—'}</td><td class="num">${x.pend > 0.005 ? fmtM(x.pend) : '—'}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="muted">Encara no hi ha cap obra d\'aquest client.</div>'}</div></section>
   </div><div class="stack">
-   <section class="panel"><h2>Seguiments<span class="sp"></span>${CANWRITE ? `<button class="btn sm" data-act="new" data-mk="seguiments" data-def='${esc(JSON.stringify({ clientId: c.id }))}'>+ Seguiment</button>` : ''}</h2><div class="pb">
-    ${pend.length ? pend.map((s) => segFila(s)).join('') : '<div class="muted">Cap seguiment pendent.</div>'}
-    ${fets.length ? `<details class="ob-tancades" style="margin-top:8px"><summary>Fets <span class="code">${fets.length}</span></summary><div class="pb">${fets.map((s) => segFila(s)).join('')}</div></details>` : ''}</div></section>
+   <section class="panel"><h2>Activitats<span class="sp"></span>${CANWRITE ? `<button class="btn sm" data-act="new" data-mk="seguiments" data-def='${esc(JSON.stringify({ clientId: c.id }))}'>+ Activitat</button>` : ''}</h2><div class="pb">
+    ${pend.length ? pend.map((s) => segFila(s)).join('') : '<div class="muted">Cap activitat pendent.</div>'}
+    ${fets.length ? `<details class="ob-tancades" style="margin-top:8px"><summary>Fetes <span class="code">${fets.length}</span></summary><div class="pb">${fets.map((s) => segFila(s)).join('')}</div></details>` : ''}</div></section>
    <section class="panel"><h2>Persones de contacte<span class="sp"></span>${CANWRITE ? `<button class="btn sm" data-act="crmCont" data-id="${esc(c.id)}" data-i="-1">+ Persona</button>` : ''}</h2><div class="pb">
     ${cn.length ? cn.map((p, i) => `<div class="crm-cont"><b>${esc(p.nom)}${p.carrec ? ` <span class="muted" style="font-weight:400">· ${esc(p.carrec)}</span>` : ''}</b>
       <div class="s">${[p.telefon && `<a href="tel:${esc(p.telefon.replace(/\s/g, ''))}">${esc(p.telefon)}</a>`, p.email && `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`].filter(Boolean).join(' · ') || 'Sense telèfon ni correu'}</div>
@@ -347,9 +355,9 @@ function crmLicPanel(l) {
   const c = clientDe(l), ss = segsDe((s) => s.oportunitatId === l.id && segPend(s));
   const def = esc(JSON.stringify({ clientId: c ? c.id : '', oportunitatId: l.id }));
   const p = c && l.contacte && (c.contactes || []).find((x) => x.nom === l.contacte);
-  return `<section class="panel"><h2>Client i seguiments<span class="sp"></span>${CANWRITE && c ? `<button class="btn sm" data-act="new" data-mk="seguiments" data-def='${def}'>+ Seguiment</button>` : ''}</h2><div class="pb">
+  return `<section class="panel"><h2>Client i activitats<span class="sp"></span>${CANWRITE && c ? `<button class="btn sm" data-act="new" data-mk="seguiments" data-def='${def}'>+ Activitat</button>` : ''}</h2><div class="pb">
    ${c ? `<dl class="meta"><dt>Client</dt><dd>${crmPot() ? `<a href="#client-${esc(c.id)}">${esc(c.nom)}</a>` : esc(c.nom)}</dd>${l.contacte ? `<dt>Persona de contacte</dt><dd>${esc(l.contacte)}${p && p.telefon ? ` · ${esc(p.telefon)}` : ''}</dd>` : ''}</dl>
-    ${ss.length ? ss.map((s) => segFila(s)).join('') : '<div class="muted" style="margin-top:6px">Cap seguiment pendent.</div>'}`
+    ${ss.length ? ss.map((s) => segFila(s)).join('') : '<div class="muted" style="margin-top:6px">Cap activitat pendent.</div>'}`
     : `<div class="muted">${l.client || l.organ ? `«${esc(l.client || l.organ)}» encara no és al directori de clients.` : 'Sense client.'} Tria'l a «Edita les dades».</div>`}</div></section>`;
 }
 const _licHtmlCrm = licHtml;
@@ -362,7 +370,7 @@ licHtml = function (id) {
 /* ---------- Safata: seguiments de qui els ha de fer ---------- */
 if (typeof safataCos === 'function') {
   const _cosCrm = safataCos;
-  safataCos = function () { const m = segMeus(); if (esTecEst()) return sec('Seguiments comercials', `${m.length}`, m, (s) => segFila(s, true), 'No tens cap seguiment pendent.'); return (m.length ? sec('Seguiments comercials', `${m.length}`, m, (s) => segFila(s, true), '') : '') + _cosCrm(); };
+  safataCos = function () { const m = segMeus(); if (esTecEst()) return sec('Activitats comercials', `${m.length}`, m, (s) => segFila(s, true), 'No tens cap activitat pendent.'); return (m.length ? sec('Activitats comercials', `${m.length}`, m, (s) => segFila(s, true), '') : '') + _cosCrm(); };
   const _compteCrm = safataCompte;
   safataCompte = function () { return _compteCrm() + segMeus().filter((s) => s.data <= today()).length; };
 }
@@ -397,6 +405,6 @@ document.addEventListener('click', (e) => {
   else if (t === 'crmCont') crmContDrawer(a.dataset.id, +a.dataset.i);
   else if (t === 'crmContDesa') crmContDesa(a.dataset.id, +a.dataset.i);
   else if (t === 'crmContTreu') crmContDesa(a.dataset.id, +a.dataset.i, true);
-  else if (t === 'segFet') segFet(a.dataset.id);
+  else if (t === 'segFet') (typeof segFetDrawer === 'function' ? segFetDrawer : segFet)(a.dataset.id);
   else if (t === 'crmPorta') crmPorta();
 });
