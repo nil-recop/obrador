@@ -109,6 +109,12 @@ posa('obres', 'or1', { codi: '10010', nom: 'Façana amb capítols', estat: 'En e
 [['1', 'Bastida', 'Muntatge de bastida'], ['2', 'Bastida', 'Lloguer de bastida'], ['3', 'Seguretat i salut', 'Lones de protecció'], ['4', 'Enderrocs', "Repicat d'arrebossat"], ['5', 'Paraments', 'Estuc de calç'], ['6', 'Paraments', 'Reparació de línies'],
   ['7', '', 'Neteja de façana'], ['8', '', 'Segellat de juntes'], ['9', 'Estructura', 'Reparació de fissures'], ['10', 'Serralleria', 'Neteja de reixes'], ['11', 'Zinc', 'Baixants nous'], ['12', 'Seguretat i salut', 'Pla de seguretat']]
   .forEach(([codi, capitol, descripcio], i) => posa('partides', 'or1-' + codi, { obraId: 'or1', codi, capitol, descripcio, unitat: 'm²', amidament: 100, preuVenda: 10 + i, costUnit: 7, executat: 0, ordre: i }));
+// Planificació per capítols: «or1» té les 9 fases habituals sense tocar i «or4», capítols amb nivells («Planta baixa. Paviments»)
+Object.assign(files.get('obres/or1').dades, { inici: '2027-01-13', fi: '2027-04-16' });
+['Implantació', 'Moviment de terres', 'Fonamentació', 'Estructura', 'Tancaments', 'Coberta', 'Instal·lacions', 'Acabats', 'Urbanització'].forEach((titol, i) => posa('tasques', 'or1-f' + i, { titol, obraId: 'or1', estat: 'Pendent', ordre: i, inici: '2027-01-13', fi: '2027-04-16' }));
+posa('obres', 'or4', { codi: '10013', nom: 'Rehabilitació per plantes', estat: 'En execució', inici: '2026-12-01', fi: '2027-05-31' });
+['Mitjans auxiliars', 'Planta soterrani. Enderrocs. Desconnexions', 'Planta soterrani. Enderrocs. Retirada de runa', 'Planta soterrani. Tancaments', 'Planta baixa. Paviments', 'Planta baixa. Instal·lacions', 'Planta coberta. Impermeabilització', 'Gestió de residus']
+  .forEach((capitol, i) => posa('partides', 'or4-' + i, { obraId: 'or4', codi: String(i + 1), capitol, descripcio: 'Partida ' + (i + 1), unitat: 'm²', amidament: 100, preuVenda: 20, costUnit: 12, horesUnit: i === 4 ? 0.5 : 0, ordre: i }));
 posa('obres', 'or2', { codi: '10011', nom: 'Obra sense capítols', estat: 'En execució' });
 ['1', '2', '4', '10', '11'].forEach((codi, i) => posa('partides', 'or2-' + codi, { obraId: 'or2', codi, descripcio: 'Partida ' + codi, unitat: 'ut', amidament: 10, preuVenda: 100, costUnit: 70, executat: 0, ordre: i }));
 posa('partides', 'or2-3', { obraId: 'or2', codi: '3', descripcio: 'Partida 3, afegida a mà', unitat: 'ut', amidament: 10, preuVenda: 100, costUnit: 70, executat: 0 });

@@ -53,10 +53,88 @@ const tDesc = (id) => tFills(id).flatMap((x) => [x.id, ...tDesc(x.id)]);
 const tOrd = (a, b) => (a.ordre ?? 1e9) - (b.ordre ?? 1e9) || String(a.inici || '9').localeCompare(String(b.inici || '9')) || String(a.titol).localeCompare(String(b.titol), 'ca');
 function tArbre(oid) {
   const ts = tDe(oid), ids = new Set(ts.map((t) => t.id)), out = [], vist = new Set();
-  const va = (t, n) => { if (vist.has(t.id)) return; vist.add(t.id); out.push({ t, n }); ts.filter((x) => x.pareId === t.id).sort(tOrd).forEach((x) => va(x, n + 1)); };
-  ts.filter((t) => !t.pareId || !ids.has(t.pareId)).sort(tOrd).forEach((t) => va(t, 0));
+  const caps = ts.some(tcEs) ? capsOrd(oid) : [], ord = (l) => tcOrdena(l.sort(tOrd), caps);
+  const va = (t, n) => { if (vist.has(t.id)) return; vist.add(t.id); out.push({ t, n }); ord(ts.filter((x) => x.pareId === t.id)).forEach((x) => va(x, n + 1)); };
+  ord(ts.filter((t) => !t.pareId || !ids.has(t.pareId))).forEach((t) => va(t, 0));
   return out;
 }
+/* ---------- Tasques per capítols ----------
+   Cada tasca creada des d'un capítol en guarda el nom a `capitol` ('' = partides sense capítol). Els capítols que comparteixen el començament
+   («Planta baixa. Enderrocs», «Planta baixa. Paviments») van dins d'una tasca comuna, que guarda aquest començament a `capGrup`. */
+const TC_SEP = '. ', tcNorm = (x) => String(x || '').trim().toLocaleLowerCase('ca');
+const tcEs = (t) => t.capitol != null || t.capGrup != null;
+/* Les tasques de capítols segueixen l'ordre dels capítols a Partides; la resta no es mou de lloc */
+function tcOrdena(l, caps) {
+  const pos = (t) => { const i = caps.findIndex((c) => (t.capitol != null ? c === t.capitol : c.startsWith(t.capGrup + TC_SEP))); return i < 0 ? 1e9 : i; };
+  const q = l.filter(tcEs).sort((a, b) => pos(a) - pos(b));
+  return l.map((t) => (tcEs(t) ? q.shift() : t));
+}
+/* Capítols de l'obra amb la cadena de grups on van i el títol que els queda. Les contradictòries rebutjades no compten */
+function tcCapitols(oid) {
+  const de = (mk) => S[mk].filter((p) => p.obraId === oid && p.estat !== 'Rebutjat'), ps = de('partides'), ms = de('modificats'), propis = (obra(oid) || {}).capitols || [];
+  const caps = capsOrd(oid).filter((c) => (c ? propis.includes(c) || [...ps, ...ms].some((p) => p.capitol === c) : ps.some((p) => !p.capitol)));
+  if (!caps.some(Boolean)) return [];
+  const esGrup = (g) => /\p{L}{3}/u.test(g) && !caps.includes(g) && caps.filter((c) => c.startsWith(g + TC_SEP)).length > 1;
+  return caps.map((c) => {
+    const tr = c.split(TC_SEP), grups = []; let des = 0;
+    for (let i = 1; i < tr.length; i++) { const g = tr.slice(0, i).join(TC_SEP); if (esGrup(g)) { grups.push({ g, titol: tr.slice(des, i).join(TC_SEP) }); des = i; } }
+    const seves = ps.filter((p) => (p.capitol || '') === c);
+    return { c, grups, titol: c ? tr.slice(des).join(TC_SEP) : 'Partides sense capítol', n: seves.length, hores: Math.round(sum(seves, horesPrev)) };
+  });
+}
+/* Fases habituals creades amb el botó i que ningú no ha tocat: només tenen títol i dates */
+function tcFasesBuides(oid) {
+  const ts = tDe(oid), buides = ts.filter((t) => FASES.includes(t.titol) && !tcEs(t) && !t.pareId && (t.estat || 'Pendent') === 'Pendent' && !+t.horesPrev && !+t.avanc && !t.responsableId && !t.depen && !t.notes
+    && !ts.some((x) => x.pareId === t.id || x.depen === t.id) && !S.parts.some((p) => p.tascaId === t.id));
+  return buides.length && buides.every((t) => t.inici === buides[0].inici && t.fi === buides[0].fi) ? buides : [];
+}
+const tcMateixa = (oid, x, menys = []) => tDe(oid).find((t) => !tcEs(t) && !menys.some((m) => m.id === t.id) && [tcNorm(x.c), tcNorm(x.titol)].includes(tcNorm(t.titol)));
+/* Capítols que encara no tenen tasca */
+function tcFalten(oid) {
+  const ts = tDe(oid), buides = tcFasesBuides(oid);
+  return tcCapitols(oid).filter((x) => !ts.some((t) => t.capitol === x.c) && !tcMateixa(oid, x, buides));
+}
+function tcObre(oid) {
+  const l = tcFalten(oid), b = tcFasesBuides(oid);
+  const fila = (at, t, s) => `<label style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line)"><input type="checkbox" ${at} checked style="margin-top:3px"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${t}</span><span class="small" style="white-space:nowrap">${s}</span></label>`;
+  drawer(`Tasques per capítols · ${obraTxt(oid)}`, `<div>${l.map((x) => fila(`data-tccap="${esc(x.c)}"`, (x.grups.length ? `<span class="small" style="display:block">${esc(x.grups.map((g) => g.titol).join(' › '))}</span>` : '') + esc(x.titol), x.n === 1 ? '1 partida' : x.n + ' partides')).join('')}</div>
+    ${b.length ? `<div><b>Tasques que ja hi ha</b>${fila('id="tc-fases"', b.length === 1 ? 'Treu la fase habitual que no s\'ha fet servir' : `Treu les ${b.length} fases habituals que no s'han fet servir`, '')}</div>` : ''}`,
+    `<span class="sp"></span><button class="btn" data-act="close">Cancel·la</button><button class="btn pri" data-act="tcDesa" data-id="${esc(oid)}">Crea les tasques</button>`);
+}
+async function tcDesa(oid, b) {
+  const tria = new Set([...document.querySelectorAll('[data-tccap]')].filter((x) => x.checked).map((x) => x.dataset.tccap)), treu = $('#tc-fases') && $('#tc-fases').checked ? tcFasesBuides(oid) : [];
+  const l = tcFalten(oid).filter((x) => tria.has(x.c)), o = obra(oid) || {};
+  if (!l.length) { toast('Tria almenys un capítol.'); return; }
+  b.disabled = true;
+  const base = { obraId: oid, estat: 'Pendent', inici: o.inici || '', fi: o.fi || '' }, grups = new Map(tDe(oid).filter((t) => t.capGrup != null).map((t) => [t.capGrup, t.id]));
+  let ordre = Math.max(-1, ...tDe(oid).map((t) => +t.ordre || 0)) + 1, n = 0;
+  try {
+    for (const x of l) {
+      const igual = tcMateixa(oid, x, treu);
+      if (igual) { const { id, ...r } = igual; await save('tasques', id, { ...r, capitol: x.c }); continue; }
+      let pareId = '';
+      for (const g of x.grups) {
+        if (!grups.has(g.g)) { const id = newId('ta'); await save('tasques', id, { ...base, titol: g.titol, capGrup: g.g, pareId, ordre: ordre++ }); grups.set(g.g, id); }
+        pareId = grups.get(g.g);
+      }
+      await save('tasques', newId('ta'), { ...base, titol: x.titol, capitol: x.c, pareId, ordre: ordre++, ...(x.hores ? { horesPrev: x.hores } : {}) });
+      b.textContent = `Desant ${++n}/${l.length}`;
+    }
+    for (const t of treu) await remove('tasques', t.id);
+  } catch (e) { b.disabled = false; b.textContent = 'Crea les tasques'; return; }
+  logA(`Tasques per capítols creades a ${obraTxt(oid)}`); closeDrawer(); toast('Tasques creades. Ajusta\'n les dates.');
+}
+/* Quan un capítol canvia de nom a Partides, la seva tasca el segueix (el títol, només si no s'havia canviat a mà) */
+async function tcReanomena(oid, canvis) {
+  for (const t of tDe(oid).filter((x) => x.capitol && canvis.has(x.capitol))) {
+    const { id, ...r } = t, vell = t.capitol, nou = canvis.get(vell), pre = vell.endsWith(t.titol) ? vell.slice(0, vell.length - t.titol.length) : null;
+    await save('tasques', id, { ...r, capitol: nou, titol: pre == null ? t.titol : nou.startsWith(pre) ? nou.slice(pre.length) || nou : nou });
+  }
+}
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-act="tcObre"],[data-act="tcDesa"]'); if (!a) return;
+  if (a.dataset.act === 'tcObre') tcObre(a.dataset.id); else tcDesa(a.dataset.id, a);
+});
 const horesReals = (id) => sum(S.parts.filter((p) => p.tascaId === id), (p) => +p.hores || 0);
 /* Valors d'una tasca, amb les subtasques incloses */
 function tVal(t) {
@@ -82,10 +160,10 @@ const barra = (E, a, b, av, cls, tip) => (a && b ? `<span class="gb ${cls}" styl
 
 /* Pestanya Planificació de l'obra */
 function planObraHtml(oid) {
-  const o = obra(oid) || {}, arbre = tArbre(oid), vs = new Map(arbre.map((x) => [x.t.id, tVal(x.t)]));
+  const o = obra(oid) || {}, arbre = tArbre(oid), falten = CANWRITE ? tcFalten(oid) : [], vs = new Map(arbre.map((x) => [x.t.id, tVal(x.t)]));
   const ds = [o.inici, o.fi, ...[...vs.values()].flatMap((v) => [v.inici, v.fi])].filter((d) => /^\d{4}-\d\d-\d\d$/.test(d || '')).sort();
-  const tools = `<div class="tools"><span class="small">Les hores reals surten dels parts de treball que porten la tasca.</span><span style="flex:1"></span>${CANWRITE ? `<button class="btn pri sm" data-act="new" data-mk="tasques" data-def='${esc(JSON.stringify({ obraId: oid }))}'>+ Fase o tasca</button>` : ''}</div>`;
-  if (!arbre.length) return tools + `<div class="empty"><b>Encara no hi ha planificació</b>Crea les fases de l'obra i, dins de cada fase, les tasques amb dates i hores previstes.${CANWRITE ? `<div><button class="btn pri" data-act="tFases" data-id="${esc(oid)}">Crea les fases habituals</button></div>` : ''}</div>`;
+  const tools = `<div class="tools"><span class="small">Les hores reals surten dels parts de treball que porten la tasca.</span><span style="flex:1"></span>${falten.length && arbre.length ? `<button class="btn sm" data-act="tcObre" data-id="${esc(oid)}">Crea tasques per capítols</button>` : ''}${CANWRITE ? `<button class="btn pri sm" data-act="new" data-mk="tasques" data-def='${esc(JSON.stringify({ obraId: oid }))}'>+ Fase o tasca</button>` : ''}</div>`;
+  if (!arbre.length) return tools + `<div class="empty"><b>Encara no hi ha planificació</b>${falten.length ? `Crea una tasca per a cada capítol de l'obra.<div><button class="btn pri" data-act="tcObre" data-id="${esc(oid)}">Crea tasques per capítols</button></div>` : `Crea les fases de l'obra i, dins de cada fase, les tasques amb dates i hores previstes.${CANWRITE ? `<div><button class="btn pri" data-act="tFases" data-id="${esc(oid)}">Crea les fases habituals</button></div>` : ''}`}</div>`;
   const E = ganttEscala(ds[0] || today(), ds[ds.length - 1] || today());
   const tot =arbre.filter((x) => !x.n).map((x) => vs.get(x.t.id)), hp = sum(tot, (v) => v.hp), hr = sum(tot, (v) => v.hr), av = tot.length ? sum(tot, (v) => v.av * (v.hp || 1)) / sum(tot, (v) => v.hp || 1) : 0;
   const tard = arbre.filter((x) => !vs.get(x.t.id).resum && tTard(x.t, vs.get(x.t.id))).length;

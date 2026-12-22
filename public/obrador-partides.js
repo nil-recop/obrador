@@ -137,6 +137,7 @@ async function capDesa(id) {
     for (const p of am) { const { id: pid, ...r } = p; await save('modificats', pid, { ...r, capitol: canvis.get(p.capitol) }); }
     let n = 0;
     for (const p of af) { const { id: pid, ...r } = p; await save('partides', pid, { ...r, capitol: canvis.get(p.capitol) }); b.textContent = `Desant ${++n}/${af.length}`; }
+    if (canvis.size) await tcReanomena(id, canvis); // obrador-planificacio.js
     await desaCaps(id, fs.map((x) => x.nou));
   } catch (e) { b.disabled = false; b.textContent = 'Desa'; return; }
   logA(`Capítols actualitzats a ${obraTxt(id)}`); closeDrawer(); toast('Capítols desats.');
