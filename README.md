@@ -48,7 +48,7 @@ Els treballadors i encarregats no tenen compte: cadascú té una fitxa a *Person
 
 ## Certificacions de TCQ, Presto i Arquímedes (CYPE)
 
-A *Certificacions* de cada obra, «Adjunta TCQ, Presto o CYPE» desa el fitxer amb la certificació (carpeta «03 Certificacions») i n'omple els amidaments a origen amb els preus de l'obra. Només s'hi admeten PDF i BC3 (tipus 3, certificació). Codi: `public/obrador-certfitxers.js`. Prova: `proves/certificacio-prova.bc3`. Cal haver executat `sql/12_tipus_fitxers.sql`, que permet pujar BC3 i Excel.
+A *Certificacions* de cada obra, «Adjunta certificació» desa el fitxer amb la certificació (carpeta «03 Certificacions») i n'omple els amidaments a origen amb els preus de l'obra. Només s'hi admeten PDF i BC3 (tipus 3, certificació). Codi: `public/obrador-certfitxers.js`. Prova: `proves/certificacio-prova.bc3`. Cal haver executat `sql/12_tipus_fitxers.sql`, que permet pujar BC3 i Excel.
 
 ## Pressupostos BC3 i hores per partida
 

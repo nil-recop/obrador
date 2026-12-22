@@ -100,7 +100,7 @@ const CF_CARP = '03 Certificacions';
 const cfTalla = (s, n) => { const t = String(s || ''); return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t; };
 let CF = null; // lectura oberta: { oid, file, nom, fid, on, x, rel, origen, resta, err }
 
-const certBotoFitxer = (cl) => (CANWRITE && ASSETS ? `<label class="btn ${cl || ''}" for="cf-file">Adjunta TCQ, Presto o CYPE</label><input type="file" id="cf-file" accept=".pdf,.bc3" hidden>` : '');
+const certBotoFitxer = (cl) => (CANWRITE && ASSETS ? `<label class="btn ${cl || ''}" for="cf-file">Adjunta certificació</label><input type="file" id="cf-file" accept=".pdf,.bc3" hidden>` : '');
 const certDocs = (c) => (c.docs || []).map((id) => S.fitxers.find((f) => f.id === id && !f.paperera)).filter(Boolean);
 const certFitxerCell = (c) => { const d = certDocs(c); return d.length ? `<button class="btn sm" data-act="veuDoc" data-id="${esc(d[d.length - 1].id)}">Veure${d.length > 1 ? ` (${d.length})` : ''}</button>` : '<span class="muted">—</span>'; };
 function certFitxersHtml(d) {
