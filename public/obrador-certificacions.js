@@ -221,7 +221,7 @@ async function certPdf() {
   if (!doc.autoTable) { const at = window.jspdf.autoTable || (window.jspdfAutoTable && window.jspdfAutoTable.default) || window.autoTable; doc.autoTable = (q) => at(doc, q); }
   taula('partides', x.t.part, '', 'TOTAL', [217, 217, 217]); taula('modificats', x.t.mod, 'PREUS CONTRADICTORIS', 'TOTAL SOBRE PREUS CONTRADICTORIS', [238, 236, 225]);
   if (y > 240) { doc.addPage(); cap(true); y = 51; }
-  const res = [['IMPORT ACUMULAT CERTIFICACIÓ ACTUAL', x.t.origen], ['IMPORT ACUMULAT CERTIFICACIÓ ANTERIOR', x.t.ant], ['IMPORT DE CERTIFICACIÓ MENSUAL', x.t.mes], [x.isp ? 'IVA (INVERSIÓ DEL SUBJECTE PASSIU)' : x.ex ? 'IVA (EXEMPTA)' : `${x.d.iva.replace('%', ' %')} IVA`, x.t.iva], ['IMPORT A FACTURAR', x.t.total]];
+  const res = [['IMPORT ACUMULAT CERTIFICACIÓ ACTUAL', x.t.origen], ['IMPORT ACUMULAT CERTIFICACIÓ ANTERIOR', x.t.ant], ['IMPORT DE CERTIFICACIÓ MENSUAL', x.t.mes], ...(x.t.full ? [] : [[x.isp ? 'IVA (INVERSIÓ DEL SUBJECTE PASSIU)' : x.ex ? 'IVA (EXEMPTA)' : `${x.d.iva.replace('%', ' %')} IVA`, x.t.iva], ['IMPORT A FACTURAR', x.t.total]])];   // a l'obra pública, l'IVA només surt al full de facturació
   doc.setFontSize(8); y += 5; res.forEach(([l, v], i) => { doc.setFont('helvetica', i === 2 || i === 4 ? 'bold' : 'normal'); doc.text(l, W - MX - 32, y, { align: 'right' }); doc.text(eur(v), W - MX, y, { align: 'right' }); y += 5; });
   const neg = (b) => doc.setFont('helvetica', b ? 'bold' : 'normal');
   if (x.t.full) fullPdf(doc, x, neg); else certificat();
@@ -287,7 +287,7 @@ async function certXls() {
   };
   taula('partides', '', 'TOTAL'); taula('modificats', 'PREUS CONTRADICTORIS', 'TOTAL SOBRE PREUS CONTRADICTORIS');
   const r0 = A.length + 1, b = (l, v, f) => A.push(['', '', '', '', '', '', '', '', '', l, num(v, E, f)]);
-  b('ACUMULAT ACTUAL', x.t.origen, Object.values(tots).map((r) => 'K' + r).join('+')); b('ACUMULAT ANTERIOR', x.t.ant); b('CERTIFICACIÓ MENSUAL', x.t.mes, `K${r0}-K${r0 + 1}`); b(x.isp ? 'IVA (ISP)' : x.ex ? 'IVA (exempta)' : `IVA ${x.d.iva}`, x.t.iva, `ROUND(K${r0 + 2}*${x.t.pct}/100,2)`); b('A FACTURAR', x.t.total, `K${r0 + 2}+K${r0 + 3}`);
+  b('ACUMULAT ACTUAL', x.t.origen, Object.values(tots).map((r) => 'K' + r).join('+')); b('ACUMULAT ANTERIOR', x.t.ant); b('CERTIFICACIÓ MENSUAL', x.t.mes, `K${r0}-K${r0 + 1}`); if (!x.t.full) { b(x.isp ? 'IVA (ISP)' : x.ex ? 'IVA (exempta)' : `IVA ${x.d.iva}`, x.t.iva, `ROUND(K${r0 + 2}*${x.t.pct}/100,2)`); b('A FACTURAR', x.t.total, `K${r0 + 2}+K${r0 + 3}`); }
   const N = '#,##0.00';
   if (x.t.full) {
     const F = x.t.full, a = F.baixa ? 7 : 6, d0 = a + 4;   // a: fila de l'import amb la baixa; d0: import de contracte acumulat
