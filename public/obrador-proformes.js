@@ -36,7 +36,7 @@ const _openPF = openForm;
 openForm = function (mk, id, def) {
   if (mk === 'proformes') return pfObre(id, def);
   _openPF(mk, id, def); pfFacForm(true);
-  if (mk === 'comandes' && id && CANWRITE) { const cl = document.querySelector('#drawerHost footer [data-act="close"]'); if (cl) cl.insertAdjacentHTML('beforebegin', `<button class="btn" data-act="pfDeCom" data-id="${esc(id)}">Crea proforma</button>`); }
+  if (mk === 'comandes' && id && CANWRITE && !apPendent(S.comandes.find((x) => x.id === id) || {})) { const cl = document.querySelector('#drawerHost footer [data-act="close"]'); if (cl) cl.insertAdjacentHTML('beforebegin', `<button class="btn" data-act="pfDeCom" data-id="${esc(id)}">Crea proforma</button>`); }
 };
 document.addEventListener('input', (e) => { if (e.target.name === 'proformaId' || e.target.name === 'obraId' || e.target.name === 'sentit') pfFacForm(); });
 const _saveFPF = saveForm;

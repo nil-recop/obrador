@@ -40,7 +40,7 @@ save = async function (col, id, obj) {
   }
   if (col === 'ofertes' && obj && obj.estat === 'Adjudicat' && obj.comandaId) {
     const c = S.comandes.find((x) => x.id === obj.comandaId);
-    if (c && ['Esborrany', 'Sol·licitada'].includes(c.estat)) { const { id: cid, ...q } = c; try { await save('comandes', cid, { ...q, estat: 'Aprovada' }); } catch (x) { /* ja avisa */ } }
+    if (c && !c.aprov && ['Esborrany', 'Sol·licitada'].includes(c.estat)) { const { id: cid, ...q } = c; try { await save('comandes', cid, { ...q, estat: 'Aprovada' }); } catch (x) { /* ja avisa */ } }
   }
   return r;
 };
@@ -98,5 +98,5 @@ paint = function () {
   if (!CP || !CP.d || !CP.d.comandaId) return;
   const c = S.comandes.find((x) => x.id === CP.d.comandaId); if (!c) return;
   const pfs = proformesDe(c.id);
-  r.insertAdjacentHTML('beforeend', `<div data-codi-rel class="small" style="margin-top:10px">Documents de la compra: <a href="#" data-act="codiCom" data-id="${esc(c.id)}">${esc(c.num)}</a> (${esc(c.estat || '')})${pfs.length ? ' · proformes ' + pfs.map((p) => `<a href="#" data-act="codiPf" data-id="${esc(p.id)}">${esc(p.num)}</a>`).join(', ') : ' · encara sense proformes'}${CANWRITE ? ` <button class="btn sm" data-act="pfDeCom" data-id="${esc(c.id)}">Crea proforma</button>` : ''}</div>`);
+  r.insertAdjacentHTML('beforeend', `<div data-codi-rel class="small" style="margin-top:10px">Documents de la compra: <a href="#" data-act="codiCom" data-id="${esc(c.id)}">${esc(c.num)}</a> (${esc(c.estat || '')})${pfs.length ? ' · proformes ' + pfs.map((p) => `<a href="#" data-act="codiPf" data-id="${esc(p.id)}">${esc(p.num)}</a>`).join(', ') : ' · encara sense proformes'}${CANWRITE && !apPendent(c) ? ` <button class="btn sm" data-act="pfDeCom" data-id="${esc(c.id)}">Crea proforma</button>` : ''}</div>`);
 };

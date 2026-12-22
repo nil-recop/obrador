@@ -102,6 +102,17 @@ if (new URLSearchParams(location.search).has('equip')) {
   posa('peticions', 'pt1', { num: 'PT-1', obraId: 'o2', perA: 'Administració', tipus: 'Alta de proveïdor o subcontractista', titol: "Donar d'alta Pintures Montseny SL", de: P.ob1, limit: dia(4), estat: 'Oberta' });
   posa('peticions', 'pt2', { num: 'PT-2', obraId: 'o1', perA: "Cap d'obra", tipus: 'Factura que falta', titol: 'Falta la factura de novembre de la grua', de: 'Laia Ferrer', limit: dia(-1), estat: 'Oberta' });
   if (new URLSearchParams(location.search).has('fora')) { posa('fora', 'f1', { nom: P.ob1, motiu: 'Vacances', des: dia(-2), fins: dia(5), per: P.ob1 }); posa('fora', 'f2', { nom: P.pr1, motiu: 'Baixa', des: dia(-1), fins: dia(10), per: P.ar1 }); }
+  // ?ap: límits per aprovar compres (obrador-aprovacions.js)
+  if (new URLSearchParams(location.search).has('ap')) {
+    posa('config', 'empresa', { limitsCompra: { cap_produccio: 3000, cap_obra: 15000, cap_grup: 50000, cap_area: 150000 } });
+    posa('partides', 'f4', { obraId: 'o3', codi: '01.01', capitol: '01 Bastida', descripcio: 'Muntatge i lloguer de bastida tubular', unitat: 'm²', amidament: 1100, preuVenda: 27, costUnit: 20, executat: 0 });
+    posa('comandes', 'ap1', { num: '10003_CO_001', exp: 1, obraId: 'o3', proveidor: 'Bastides Prova SL', tipus: 'Lloguer de maquinària', concepte: 'Bastida tubular, 4 mesos', import: 24500, estat: 'Sol·licitada', data: dia(-1), imputacions: [{ tp: 'p', v: 'f4', import: 24500 }], aprov: { de: P.ob2, rol: 'cap_obra', data: dia(-1) } });
+    posa('comandes', 'ap2', { num: '10003_CO_002', exp: 2, obraId: 'o3', proveidor: 'Estucats Prova SL', tipus: 'Subcontracta', concepte: 'Estucat a la calç', import: 15900, estat: 'Sol·licitada', data: dia(0), imputacions: [{ tp: 'p', v: 'f3', import: 15900 }], aprov: { de: P.ob2, rol: 'cap_obra', data: dia(0) } });
+    posa('comandes', 'ap3', { num: '10003_CO_003', exp: 3, obraId: 'o3', proveidor: 'Morters Prova SL', tipus: 'Material', concepte: 'Sacs de morter de calç', import: 2800, estat: 'Aprovada', data: dia(-6), imputacions: [{ tp: 'p', v: 'f2', import: 2800 }] });
+    posa('comandes', 'ap4', { num: '10003_CO_004', exp: 4, obraId: 'o3', proveidor: 'Elevació Prova SL', tipus: 'Lloguer de maquinària', concepte: 'Plataforma elevadora', import: 4100, estat: 'Esborrany', data: dia(-3), aprov: { de: P.pr2, rol: 'cap_produccio', data: dia(-3), retPer: P.ob2, retData: dia(-2), motiu: "Falta l'oferta d'un segon proveïdor" } });
+    posa('ofertes', 'apc', { num: '10003_CM_005', exp: 5, nom: 'Repicat i fons de morter', tipus: 'Subcontracta', obraId: 'o3', estat: 'En curs', ajudes: [], adj: 'x1', linies: [{ id: 'l1', pid: 'f1', codi: '02.01', desc: "Repicat d'arrebossat existent", am: 700, ut: 'm²', pem: 14.8, obj: 10 }, { id: 'l2', pid: 'f2', codi: '02.02', desc: 'Fons de morter de calç', am: 700, ut: 'm²', pem: 18.35, obj: 15 }],
+      prov: [{ id: 'x1', nom: 'Façanes Nord', docs: [], pr: { l1: 9.4, l2: 13.1 }, ajv: {} }, { id: 'x2', nom: 'Rehabilitacions Sud', docs: [], pr: { l1: 10.2, l2: 14.5 }, ajv: {} }] });
+  }
   posa('oportunitats', 'pv1', { nom: 'Reforma integral pis Eixample', modalitat: 'Pressupost privat', client: 'Família Ferrer', contacte: 'Montse Ferrer', telefon: '600 000 000', estat: 'En estudi', import: 78000, presentacio: dia(6), visita: dia(-3), validesa: dia(36), tipus: 'Rehabilitació' });
 }
 // Ordre per codi: «or1» amb capítols entrats en desordre i dues partides sense capítol; «or2» sense capítols i la 3 afegida a mà; «or3» i l'estudi «eor» amb codis de lletres
