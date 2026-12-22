@@ -1,7 +1,7 @@
 /* Certificacions: es preparen amb la producció a origen del mes (editable) i generen el document en PDF i Excel.
    Import de línia = amidament × preu, arrodonit al cèntim. Import de la certificació = origen − certificació anterior.
-   Obra pública: els preus de l'obra són els adjudicats (PEM × (1 − baixa) × (1 + DG + BI)). L'import a origen surt del full de facturació:
-   PEM certificat, coeficient d'adjudicació, despeses generals i benefici industrial, arrodonint cada pas al cèntim. */
+   Obra pública: els preus de l'obra són els adjudicats (PEM × (1 − baixa) × (1 + DG + BI)). Es factura la suma de les partides, i el
+   full de facturació desglossa aquest mateix import en PEM, baixa, despeses generals i benefici industrial. */
 (() => {
   M.obres.camps.push({ k: 'certTitol', l: 'Títol de l\'obra a les certificacions — buit: nom', tp: 'text', w: 1 }, { k: 'certClient', l: 'Client de les certificacions — buit: client', tp: 'text' },
     { k: 'dirObra', l: "Direcció d'obra", tp: 'text' }, { k: 'dirExec', l: "Direcció d'execució d'obra", tp: 'text' },
@@ -46,22 +46,19 @@ const DG_PUB = 13, BI_PUB = 6;
 /* Condicions del full de facturació d'una obra pública. Queden desades a la certificació. */
 const certPub = (o) => (o && typeof esObraPriv === 'function' && !esObraPriv(o) && o.certRol !== 'Subcontractista' ? { baixa: +o.baixa || 0, dg: DG_PUB, bi: BI_PUB } : null);
 const coefAdj = (pub) => Math.round((1 - pub.baixa / 100) * 1e8) / 1e8;
-/* Preu de PEM (2 decimals) d'un preu adjudicat. Si no en surt el mateix preu adjudicat, es deixa sense arrodonir. */
-function preuPem(pv, pub) {
-  const k = coefAdj(pub) * (1 + (pub.dg + pub.bi) / 100); if (!(k > 0)) return 0;
-  const p = r2(pv / k); return Math.abs(p * k - pv) < 0.000051 ? p : pv / k;
-}
-function certFull(d) {
-  const pub = d.pub, coef = coefAdj(pub), pem = (d.linies || []).reduce((s, l) => r2(s + r2((nv(l.or) || 0) * preuPem(+l.pv || 0, pub))), 0);
-  const adj = r2(pem * coef), dg = r2(adj * pub.dg / 100), bi = r2(adj * pub.bi / 100);
-  return { pem, coef, baixa: pub.baixa, adj, pdg: pub.dg, dg, pbi: pub.bi, bi, total: r2(adj + dg + bi) };
+/* Desglossament de l'import certificat (suma de les partides). Es busca la base que el dona exacte; els pocs imports que cap base
+   no pot donar per l'arrodoniment dels percentatges s'acaben de quadrar amb el cèntim del benefici industrial. */
+function certFull(total, pub) {
+  const coef = coefAdj(pub), dgDe = (a) => r2(a * pub.dg / 100), biDe = (a) => r2(a * pub.bi / 100), b0 = r2(total / (1 + (pub.dg + pub.bi) / 100));
+  const adj = [0, -0.01, 0.01].map((x) => r2(b0 + x)).find((a) => r2(a + dgDe(a) + biDe(a)) === total) ?? b0, dg = dgDe(adj);
+  return { pem: coef > 0 ? r2(adj / coef) : 0, coef, baixa: pub.baixa, adj, pdg: pub.dg, dg, pbi: pub.bi, bi: r2(total - adj - dg) };
 }
 const coefT = (n) => n.toLocaleString('ca-ES', { minimumFractionDigits: 4, maximumFractionDigits: 8 });
 function certTot(d, oid, id) {
   const t = { part: { m: 0, o: 0 }, mod: { m: 0, o: 0 }, mal: false, caps: {} };
   (d.linies || []).forEach((l) => { const o = nv(l.or), a = nv(l.ant); if (isNaN(o) || isNaN(a)) { t.mal = true; return; } const io = impL(o, l), im = r2(io - impL(a, l)), g = t[l.mk === 'modificats' ? 'mod' : 'part']; g.o = r2(g.o + io); g.m = r2(g.m + im); const c = t.caps[l.mk + '|' + l.cap] || (t.caps[l.mk + '|' + l.cap] = { m: 0, o: 0 }); c.o = r2(c.o + io); c.m = r2(c.m + im); });
   t.origen = d.linies ? r2(t.part.o + t.mod.o) : nv(d.origen);
-  if (d.linies && d.pub) { t.full = certFull(d); t.arr = r2(t.full.total - t.origen); t.origen = t.full.total; }
+  if (d.linies && d.pub) t.full = certFull(t.origen, d.pub);
   t.ant = origenAnt(oid, d.num, id); t.mes = r2(t.origen - t.ant);
   t.linMes = r2(t.part.m + t.mod.m);
   t.pct = String(d.iva || '').startsWith('ISP') ? 0 : parseFloat(d.iva) || 0;
@@ -94,7 +91,7 @@ function certObre(id) {
   const { id: _, ...c } = S.certificacions.find((x) => x.id === id), d = JSON.parse(JSON.stringify(c));
   d.mes = d.mes || String(d.data || today()).slice(0, 7); d.des = d.des || d.mes + '-01'; d.fins = d.fins || fiMes(d.mes); d.iva = d.iva || (obra(d.obraId) || {}).certIva || '21%';
   if (d.linies && d.estat === 'Esborrany') certOmple(d.obraId, d, id);
-  Object.assign(CD, { obra: d.obraId, id, d, brut: CANWRITE && !!d.pub && !c.pub, pend: [] });
+  Object.assign(CD, { obra: d.obraId, id, d, brut: false, pend: [] });
 }
 const certTanca = () => Object.assign(CD, { obra: '', id: '', d: null, brut: false, pend: [] });
 
@@ -154,7 +151,7 @@ function certPinta(menys) {
   document.querySelector('[data-cl=ti]').textContent = String(d.iva).startsWith('ISP') ? 'IVA (inversió del subjecte passiu)' : /^Exempt/.test(d.iva) ? 'IVA (exempta)' : `IVA ${d.iva}`;
   const av = [];
   if (certsDe(CD.obra).some((c) => c.id !== CD.id && +c.num === +d.num)) av.push('Ja hi ha una certificació amb aquest número.');
-  if (d.linies && Math.abs(t.linMes - t.mes) > (t.full ? Math.abs(t.arr) + 0.1 : 0.005)) av.push(`Les línies del mes sumen ${fmtM(t.linMes)}, però la diferència amb la certificació anterior és ${fmtM(t.mes)}. ${prev && !prev.linies ? 'La certificació anterior no té detall: entra a «Amid. mes anterior» el que ja s\'havia certificat.' : 'Pot ser un arrodoniment o un preu canviat.'}`);
+  if (d.linies && Math.abs(t.linMes - t.mes) > 0.005) av.push(`Les línies del mes sumen ${fmtM(t.linMes)}, però la diferència amb la certificació anterior és ${fmtM(t.mes)}. ${prev && !prev.linies ? 'La certificació anterior no té detall: entra a «Amid. mes anterior» el que ja s\'havia certificat.' : 'Pot ser un arrodoniment o un preu canviat.'}`);
   if (t.mes < 0) av.push('La certificació mensual és negativa.');
   $('#ce-av').innerHTML = av.length ? `<div class="banner"><p>${av.map(esc).join('<br>')}</p></div>` : '';
   $('#ce-st').textContent = CD.brut ? 'Canvis sense desar' : 'Tot desat';
@@ -224,8 +221,8 @@ async function certPdf() {
   if (!doc.autoTable) { const at = window.jspdf.autoTable || (window.jspdfAutoTable && window.jspdfAutoTable.default) || window.autoTable; doc.autoTable = (q) => at(doc, q); }
   taula('partides', x.t.part, '', 'TOTAL', [217, 217, 217]); taula('modificats', x.t.mod, 'PREUS CONTRADICTORIS', 'TOTAL SOBRE PREUS CONTRADICTORIS', [238, 236, 225]);
   if (y > 240) { doc.addPage(); cap(true); y = 51; }
-  const res = [...(x.t.arr ? [["ARRODONIMENT AMB EL FULL DE FACTURACIÓ", x.t.arr]] : []), ['IMPORT ACUMULAT CERTIFICACIÓ ACTUAL', x.t.origen], ['IMPORT ACUMULAT CERTIFICACIÓ ANTERIOR', x.t.ant], ['IMPORT DE CERTIFICACIÓ MENSUAL', x.t.mes], [x.isp ? 'IVA (INVERSIÓ DEL SUBJECTE PASSIU)' : x.ex ? 'IVA (EXEMPTA)' : `${x.d.iva.replace('%', ' %')} IVA`, x.t.iva], ['IMPORT A FACTURAR', x.t.total]];
-  doc.setFontSize(8); y += 5; res.forEach(([l, v], i) => { doc.setFont('helvetica', i === res.length - 3 || i === res.length - 1 ? 'bold' : 'normal'); doc.text(l, W - MX - 32, y, { align: 'right' }); doc.text(eur(v), W - MX, y, { align: 'right' }); y += 5; });
+  const res = [['IMPORT ACUMULAT CERTIFICACIÓ ACTUAL', x.t.origen], ['IMPORT ACUMULAT CERTIFICACIÓ ANTERIOR', x.t.ant], ['IMPORT DE CERTIFICACIÓ MENSUAL', x.t.mes], [x.isp ? 'IVA (INVERSIÓ DEL SUBJECTE PASSIU)' : x.ex ? 'IVA (EXEMPTA)' : `${x.d.iva.replace('%', ' %')} IVA`, x.t.iva], ['IMPORT A FACTURAR', x.t.total]];
+  doc.setFontSize(8); y += 5; res.forEach(([l, v], i) => { doc.setFont('helvetica', i === 2 || i === 4 ? 'bold' : 'normal'); doc.text(l, W - MX - 32, y, { align: 'right' }); doc.text(eur(v), W - MX, y, { align: 'right' }); y += 5; });
   const neg = (b) => doc.setFont('helvetica', b ? 'bold' : 'normal');
   if (x.t.full) fullPdf(doc, x, neg); else certificat();
   function certificat() {
@@ -246,6 +243,7 @@ async function certPdf() {
 /* Full de facturació de l'obra pública: l'últim full del PDF */
 const fullIva = (x) => (x.isp ? 'IVA (INVERSIÓ DEL SUBJECTE PASSIU)' : x.ex ? 'IVA (EXEMPTA)' : `${x.t.pct} % IVA SOBRE ${fmtN(x.t.mes)}`);
 const fullIncl = (x) => (x.isp || x.ex ? '' : ' (inclòs IVA)');
+const fullAgents = (x) => [["Direcció d'Obra", x.o.dirObra], ...(x.o.dirExec ? [["Direcció d'Execució d'Obra", x.o.dirExec]] : []), [x.rol, x.c.nom], ['Propietat', x.client]];
 function fullPdf(doc, x, neg) {
   const F = x.t.full, L = 15, R = 195, IL = 19, IR = 194, n = (v) => pdfT(fmtN(v)); let y = 21;
   doc.addPage(); neg(0); doc.setFontSize(9);
@@ -270,7 +268,9 @@ function fullPdf(doc, x, neg) {
   suma(); fila(`IMPORT A FACTURAR PER L'ADJUDICATARI EN LA CERTIFICACIÓ Nº ${x.d.num}${fullIncl(x)}`, x.t.total, 1); y += 20;
   neg(0); const ll = doc.splitTextToSize(`( ${pdfT(x.lletra)} )`, 172); doc.text(ll, IL, y); y += ll.length * 4 + 3;
   doc.setLineWidth(0.25).line(IL, y, R, y); y += 5; doc.text(pdfT(x.signa), IL, y); y += 32;
-  [["Direcció d'Obra", x.o.dirObra], ["Direcció d'Execució d'Obra", x.o.dirExec], ['Contractista', x.c.nom]].forEach(([t, v], i) => { const c = [IL, 74, 133][i]; doc.text(t, c, y); doc.text(doc.splitTextToSize(pdfT(v || ''), i === 2 ? 62 : 52), c, y + 4.2); });
+  /* Tres agents en una línia; quatre, en dues files de dos */
+  const ag = fullAgents(x), c = ag.length > 3 ? 2 : ag.length, am = (R - IL) / c;
+  ag.forEach(([t, v], i) => { const cx = IL + (i % c) * am, cy = y + Math.floor(i / c) * 38; doc.text(t, cx, cy); doc.text(doc.splitTextToSize(pdfT(v || ''), am - 5), cx, cy + 4.2); });
 }
 async function certXls() {
   const X = await ObradorLectura.xlsx(), x = certDades(), E = '#,##0.00 "€"', Q = '#,##0.000', P = '0.00%';
@@ -287,17 +287,17 @@ async function certXls() {
   };
   taula('partides', '', 'TOTAL'); taula('modificats', 'PREUS CONTRADICTORIS', 'TOTAL SOBRE PREUS CONTRADICTORIS');
   const r0 = A.length + 1, b = (l, v, f) => A.push(['', '', '', '', '', '', '', '', '', l, num(v, E, f)]);
-  b('ACUMULAT ACTUAL', x.t.origen, x.t.full ? `'Full de facturació'!B${x.t.full.baixa ? 11 : 10}` : Object.values(tots).map((r) => 'K' + r).join('+')); b('ACUMULAT ANTERIOR', x.t.ant); b('CERTIFICACIÓ MENSUAL', x.t.mes, `K${r0}-K${r0 + 1}`); b(x.isp ? 'IVA (ISP)' : x.ex ? 'IVA (exempta)' : `IVA ${x.d.iva}`, x.t.iva, `ROUND(K${r0 + 2}*${x.t.pct}/100,2)`); b('A FACTURAR', x.t.total, `K${r0 + 2}+K${r0 + 3}`);
+  b('ACUMULAT ACTUAL', x.t.origen, Object.values(tots).map((r) => 'K' + r).join('+')); b('ACUMULAT ANTERIOR', x.t.ant); b('CERTIFICACIÓ MENSUAL', x.t.mes, `K${r0}-K${r0 + 1}`); b(x.isp ? 'IVA (ISP)' : x.ex ? 'IVA (exempta)' : `IVA ${x.d.iva}`, x.t.iva, `ROUND(K${r0 + 2}*${x.t.pct}/100,2)`); b('A FACTURAR', x.t.total, `K${r0 + 2}+K${r0 + 3}`);
   const N = '#,##0.00';
   if (x.t.full) {
     const F = x.t.full, a = F.baixa ? 7 : 6, d0 = a + 4;   // a: fila de l'import amb la baixa; d0: import de contracte acumulat
     S2.push([x.o.certTitol || x.o.nom || ''], ['FULL DE FACTURACIÓ'], [`Certificació N.: ${x.d.num}`, `Data certificació: ${fmtD(x.d.data || x.d.fins)}`, `Inici: ${fmtD(x.d.des)}`, `Tancament: ${fmtD(x.d.fins)}`], [], ['CERTIFICACIÓ ACTUAL'],
       ["IMPORT D'EXECUCIÓ MATERIAL CERTIFICAT A ORIGEN", num(F.pem, N)]);
     if (F.baixa) S2.push([`(APLICANT COEFICIENT D'ADJUDICACIÓ = ${coefT(F.coef)})`, num(F.adj, N, `ROUND(B6*${F.coef},2)`)]);
-    S2.push([`${fmtN(F.pdg)} % Despeses generals SOBRE ${fmtN(F.adj)}`, num(F.dg, N, `ROUND(B${a}*${F.pdg}/100,2)`)], [`${fmtN(F.pbi)} % Benefici industrial SOBRE ${fmtN(F.adj)}`, num(F.bi, N, `ROUND(B${a}*${F.pbi}/100,2)`)], [], ['IMPORT DE CONTRACTE ACUMULAT', num(x.t.origen, N, `SUM(B${a}:B${a + 2})`)], [],
+    S2.push([`${fmtN(F.pdg)} % Despeses generals SOBRE ${fmtN(F.adj)}`, num(F.dg, N, `ROUND(B${a}*${F.pdg}/100,2)`)], [`${fmtN(F.pbi)} % Benefici industrial SOBRE ${fmtN(F.adj)}`, num(F.bi, N, `B${d0}-B${a}-B${a + 1}`)], [], ['IMPORT DE CONTRACTE ACUMULAT', num(x.t.origen, N, `'Relació'!K${r0}`)], [],
       ['CERTIFICACIÓ ANTERIOR'], ['IMPORT DE CONTRACTE ACUMULAT DE CERTIFICACIÓ ANTERIOR', num(x.t.ant, N)], [], ['CERTIFICACIÓ MENSUAL'], [`IMPORT CERTIFICACIÓ ACTUAL MENSUAL (${fmtN(x.t.origen)} - ${fmtN(x.t.ant)})`, num(x.t.mes, N, `B${d0}-B${d0 + 3}`)],
       [fullIva(x), num(x.t.iva, N, `ROUND(B${d0 + 6}*${x.t.pct}/100,2)`)], [`IMPORT A FACTURAR PER L'ADJUDICATARI EN LA CERTIFICACIÓ Nº ${x.d.num}${fullIncl(x)}`, num(x.t.total, N, `B${d0 + 6}+B${d0 + 7}`)], [], [`( ${x.lletra} )`], [x.signa], [],
-      ["Direcció d'Obra", "Direcció d'Execució d'Obra", 'Contractista'], [x.o.dirObra || '', x.o.dirExec || '', x.c.nom || '']);
+      ...(() => { const ag = fullAgents(x), c = ag.length > 3 ? 2 : 3, f = []; for (let i = 0; i < ag.length; i += c) f.push(ag.slice(i, i + c).map((q) => q[0]), ag.slice(i, i + c).map((q) => q[1] || ''), [], []); return f; })());
   } else certificat();
   function certificat() {
   S2.push(['CERTIFICACIÓ D\'OBRA'], [], ['Núm. de certificació', x.d.num], ['Període', x.per], ['Definició de l\'obra', x.titol], ['Client', x.client], [x.rol, x.c.nom || ''], ['NIF', x.c.nif || ''], [], ['Import pressupost adjudicació abans IVA', num(x.e.contracte, E)], ['Import treballs complementaris acceptats', num(x.e.modAp, E)], ['TOTAL', num(x.total, E, 'B10+B11')], [], ['', 'CERTIFICACIÓ MENSUAL', 'TOTAL A ORIGEN', '% CERTIFICAT', 'PENDENT']);
