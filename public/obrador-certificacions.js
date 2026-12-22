@@ -224,7 +224,7 @@ async function certPdf() {
   const res = [['IMPORT ACUMULAT CERTIFICACIÓ ACTUAL', x.t.origen], ['IMPORT ACUMULAT CERTIFICACIÓ ANTERIOR', x.t.ant], ['IMPORT DE CERTIFICACIÓ MENSUAL', x.t.mes], ...(x.t.full ? [] : [[x.isp ? 'IVA (INVERSIÓ DEL SUBJECTE PASSIU)' : x.ex ? 'IVA (EXEMPTA)' : `${x.d.iva.replace('%', ' %')} IVA`, x.t.iva], ['IMPORT A FACTURAR', x.t.total]])];   // a l'obra pública, l'IVA només surt al full de facturació
   doc.setFontSize(8); y += 5; res.forEach(([l, v], i) => { doc.setFont('helvetica', i === 2 || i === 4 ? 'bold' : 'normal'); doc.text(l, W - MX - 32, y, { align: 'right' }); doc.text(eur(v), W - MX, y, { align: 'right' }); y += 5; });
   const neg = (b) => doc.setFont('helvetica', b ? 'bold' : 'normal');
-  if (x.t.full) fullPdf(doc, x, neg); else certificat();
+  if (x.t.full) fullPdf(doc, x, neg, cap); else certificat();
   function certificat() {
   doc.addPage(); cap(false); y = 50;
   doc.setFontSize(10.5); neg(1); doc.text('CERTIFICACIÓ D\'OBRA', MX + 4, y); doc.line(MX + 4, y + 1, MX + 4 + doc.getTextWidth('CERTIFICACIÓ D\'OBRA'), y + 1); y += 10; doc.setFontSize(9);
@@ -244,13 +244,11 @@ async function certPdf() {
 const fullIva = (x) => (x.isp ? 'IVA (INVERSIÓ DEL SUBJECTE PASSIU)' : x.ex ? 'IVA (EXEMPTA)' : `${x.t.pct} % IVA SOBRE ${fmtN(x.t.mes)}`);
 const fullIncl = (x) => (x.isp || x.ex ? '' : ' (inclòs IVA)');
 const fullAgents = (x) => [["Direcció d'Obra", x.o.dirObra], ...(x.o.dirExec ? [["Direcció d'Execució d'Obra", x.o.dirExec]] : []), [x.rol, x.c.nom], ['Propietat', x.client]];
-function fullPdf(doc, x, neg) {
-  const F = x.t.full, L = 15, R = 195, IL = 19, IR = 194, n = (v) => pdfT(fmtN(v)); let y = 21;
-  doc.addPage(); neg(0); doc.setFontSize(9);
-  const tl = doc.splitTextToSize(pdfT(x.o.certTitol || x.o.nom || ''), 110); doc.text(tl, L, y); y = Math.max(33, y + tl.length * 4 + 3);
-  doc.setLineWidth(0.8).line(L, y, R, y); neg(1); doc.setFontSize(15).text('FULL DE FACTURACIÓ', L, y + 6.3); doc.setFontSize(9);
-  doc.text(`Certificació N.: ${x.d.num}`, L, y + 10.6); doc.text(`Data certificació: ${fmtD(x.d.data || x.d.fins)}`, 54, y + 10.6);
-  neg(0); doc.text(`Inici: ${fmtD(x.d.des)}`, 105, y + 10.6); doc.text(`Tancament: ${fmtD(x.d.fins)}`, 150, y + 10.6); doc.line(L, y + 12.5, R, y + 12.5); y += 21;
+function fullPdf(doc, x, neg, cap) {
+  const F = x.t.full, L = 13, R = 197, IL = 17, IR = 196, n = (v) => pdfT(fmtN(v)); let y = 54;
+  doc.addPage(); cap(true);
+  doc.setLineWidth(0.8).line(L, y, R, y); neg(1); doc.setFontSize(15).text('CERTIFICACIÓ', L, y + 6.8);
+  doc.setFontSize(9).text(`Data certificació: ${fmtD(x.d.data || x.d.fins)}`, R, y + 6.5, { align: 'right' }); doc.line(L, y + 9.5, R, y + 9.5); y += 18;
   const bloc = (t) => { neg(0); doc.setFontSize(10.5).text(t, IL, y); doc.setLineWidth(0.25).line(IL, y + 0.8, IL + doc.getTextWidth(t), y + 0.8); doc.setFontSize(9); y += 6; };
   const fila = (t, v, b) => {
     neg(b); t = pdfT(t); doc.text(t, IL, y); doc.text(n(v), IR, y, { align: 'right' });
@@ -291,7 +289,7 @@ async function certXls() {
   const N = '#,##0.00';
   if (x.t.full) {
     const F = x.t.full, a = F.baixa ? 7 : 6, d0 = a + 4;   // a: fila de l'import amb la baixa; d0: import de contracte acumulat
-    S2.push([x.o.certTitol || x.o.nom || ''], ['FULL DE FACTURACIÓ'], [`Certificació N.: ${x.d.num}`, `Data certificació: ${fmtD(x.d.data || x.d.fins)}`, `Inici: ${fmtD(x.d.des)}`, `Tancament: ${fmtD(x.d.fins)}`], [], ['CERTIFICACIÓ ACTUAL'],
+    S2.push([x.o.certTitol || x.o.nom || ''], ['CERTIFICACIÓ'], [`Certificació N.: ${x.d.num}`, `Data certificació: ${fmtD(x.d.data || x.d.fins)}`, `Inici: ${fmtD(x.d.des)}`, `Tancament: ${fmtD(x.d.fins)}`], [], ['CERTIFICACIÓ ACTUAL'],
       ["IMPORT D'EXECUCIÓ MATERIAL CERTIFICAT A ORIGEN", num(F.pem, N)]);
     if (F.baixa) S2.push([`(APLICANT COEFICIENT D'ADJUDICACIÓ = ${coefT(F.coef)})`, num(F.adj, N, `ROUND(B6*${F.coef},2)`)]);
     S2.push([`${fmtN(F.pdg)} % Despeses generals SOBRE ${fmtN(F.adj)}`, num(F.dg, N, `ROUND(B${a}*${F.pdg}/100,2)`)], [`${fmtN(F.pbi)} % Benefici industrial SOBRE ${fmtN(F.adj)}`, num(F.bi, N, `B${d0}-B${a}-B${a + 1}`)], [], ['IMPORT DE CONTRACTE ACUMULAT', num(x.t.origen, N, `'Relació'!K${r0}`)], [],
@@ -306,7 +304,7 @@ async function certXls() {
   }
   const wb = X.utils.book_new(), w1 = X.utils.aoa_to_sheet(A), w2 = X.utils.aoa_to_sheet(S2);
   w1['!cols'] = [8, 12, 60, 6, 13, 12, 12, 12, 12, 22, 15].map((wch) => ({ wch })); w2['!cols'] = [x.t.full ? 84 : 42, 24, 20, 14, 18].map((wch) => ({ wch }));
-  X.utils.book_append_sheet(wb, w1, 'Relació'); X.utils.book_append_sheet(wb, w2, x.t.full ? 'Full de facturació' : 'Certificat');
+  X.utils.book_append_sheet(wb, w1, 'Relació'); X.utils.book_append_sheet(wb, w2, x.t.full ? 'Certificació' : 'Certificat');
   return { blob: new Blob([X.write(wb, { type: 'array', bookType: 'xlsx' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), nom: x.nom + '.xlsx' };
 }
 function baixaBlob(b, nom) { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nom; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); }
