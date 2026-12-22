@@ -7,6 +7,7 @@ const ObradorLectura = (() => {
     pdf: [PDF + 'legacy/build/pdf.min.mjs', 'sha384-z/XbAtvhBXJoK+yvYimnFuTCF6/2wTCDSIFD09/HtIfwFtvDKOMdAe5Z3wOChkmW'],
     pdfw: [PDF + 'legacy/build/pdf.worker.min.mjs', 'sha384-vbNBYP03jHFPlgtK4qSXtazEmGfmpTWlSsfq9OiU20MroW/Q9TbaEXiM7PpeWg+6'],
     xlsx: ['https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js', 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT'],
+    exceljs: [CDN + 'exceljs@4.4.0/dist/exceljs.min.js', 'sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz'],
     ocr: [CDN + 'tesseract.js@5.1.1/dist/tesseract.min.js', 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F'],
   };
   const fet = {};
@@ -15,6 +16,7 @@ const ObradorLectura = (() => {
   const guio = ([src, integrity]) => new Promise((ok, no) => { const s = document.createElement('script'); Object.assign(s, { src, integrity, crossOrigin: 'anonymous', onload: ok, onerror: () => no(new Error('llibreria')) }); document.head.append(s); });
   const pdfjs = () => un('pdf', async () => { const m = await import(await blobJs(LL.pdf)); m.GlobalWorkerOptions.workerSrc = await blobJs(LL.pdfw); return m; });
   const xlsx = () => un('xlsx', async () => { await guio(LL.xlsx); return window.XLSX; });
+  const exceljs = () => un('exceljs', async () => { await guio(LL.exceljs); return window.ExcelJS; }); // Excel amb format (vores, colors, logotip)
   const ocr = () => un('ocr', async () => {
     await guio(LL.ocr);
     return window.Tesseract.createWorker(['spa', 'cat'], 1, { workerPath: CDN + 'tesseract.js@5.1.1/dist/worker.min.js', corePath: CDN + 'tesseract.js-core@5.1.1/tesseract-core-simd-lstm.wasm.js' });
@@ -272,5 +274,5 @@ const ObradorLectura = (() => {
     const X = await xlsx(), wb = X.read(await fitxer.arrayBuffer(), { type: 'array', cellFormula: false, cellHTML: false });
     return wb.SheetNames.map((n) => { const ws = wb.Sheets[n]; return { nom: n, rows: ws['!ref'] ? X.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '', blankrows: false }) : [] }; }).filter((f) => f.rows.length);
   }
-  return { obrePdf, linies, interpreta, nifNet, nifValid, columnes, partides, llibre, xlsx, agrupa, net, nombre };
+  return { obrePdf, linies, interpreta, nifNet, nifValid, columnes, partides, llibre, xlsx, exceljs, agrupa, net, nombre };
 })();

@@ -395,50 +395,124 @@ async function cpPdf() {
   const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); neg(0); doc.setFontSize(6.5).setTextColor(110).text(`Data d'impressió: ${fmtD(today())}   ${i} / ${n}`, MX, doc.internal.pageSize.getHeight() - 5); doc.setTextColor(0); }
   return { blob: doc.output('blob'), nom: x.nom + '.pdf' };
 }
+/* Excel amb el mateix format que el model de RèCOP (full COMP): com a mínim 4 columnes de proveïdor, 9 files de partides i 7 d'ajudes.
+   Els càlculs són fórmules. La casella d'adjudicació (1 = adjudicat) de la fila del total fa sortir l'adjudicatari, l'import, la forma de pagament i les K. */
 async function cpXls() {
-  const X = await ObradorLectura.xlsx(), x = cpDades(), { d, c, o, P } = x, E = '#,##0.00 "€"', Q = '#,##0.000', N2 = '#,##0.00', PC = '0%';
-  const col = (i) => X.utils.encode_col(i), A = [], n = (v, z, f) => (v == null || v === '' ? '' : { t: 'n', v: +v || 0, z, ...(f ? { f } : {}) });
-  const c0 = 4, cPem = c0 + 2 * P.length, cObj = cPem + 2;
-  A.push(['COMPARATIU DE COMPRES'], ['ACTIVITAT', d.nom || '', '', '', 'DATA', d.data || ''], ['OBRA', o.nom || '', '', '', 'N. OBRA', o.codi || ''], ["CAP D'OBRA", d.capObra || '', '', '', 'N. CONTRACTE', d.contracte || ''], ['', '', '', '', 'BAIXA', +o.baixa ? n(+o.baixa / 100, '0.00%') : '']);
-  A.push([]);
-  const hdr = (l, k) => { const r = ['', '', '', l]; P.forEach((p) => { r.push(p[k] || '', ''); }); A.push(r); };
-  hdr('Empresa', 'nom'); hdr('C.I.F.', 'nif'); hdr('Contacte', 'contacte'); hdr('Telèfon', 'tel'); hdr('E-mail', 'email');
-  A[A.length - 5].push(x.pemL, '', 'COST OBJECTIU', '');
-  A.push(['N. partida', 'Amid.', 'u', 'Descripció', ...P.flatMap(() => ['Preu', 'Import']), 'Preu', 'Import', 'Preu', 'Import']);
-  const ini = A.length + 1;
-  d.linies.forEach((l) => { const r = A.length + 1, z = c.l[l.id];
-    A.push([l.codi || '', n(z.am, Q), l.ut || '', l.desc || '', ...P.flatMap((p, j) => { const y = z.imp[p.id], cp = col(c0 + 2 * j); return y.v.t ? [y.v.t, ''] : y.v.n == null ? ['', ''] : [n(y.v.n, N2), n(y.i, E, `ROUND(${cp}${r}*$B${r},2)`)]; }),
-      n(nv(l.pem), N2), n(z.pem, E, `ROUND(${col(cPem)}${r}*$B${r},2)`), n(nv(l.obj), N2), n(z.obj, E, `ROUND(${col(cObj)}${r}*$B${r},2)`)]); });
-  const fi = A.length, rSub = A.length + 1, sumC = (ci) => `SUM(${col(ci)}${ini}:${col(ci)}${fi})`;
-  A.push(['', '', '', 'SUBTOTAL (IMPORT DEL CONTRACTE)', ...P.flatMap((p, j) => ['', n(c.p[p.id].sub, E, sumC(c0 + 2 * j + 1))]), '', n(c.pem, E, sumC(cPem + 1)), '', n(c.obj, E, sumC(cObj + 1))]);
-  A.push(['AJUDES / ALTRES CONCEPTES:']);
-  const aIni = A.length + 1;
-  d.ajudes.forEach((a) => { const r = A.length + 1, am = evalua(a.am); A.push(['', n(isNaN(am) ? 0 : am, N2), a.ut || '', a.desc || '', ...P.flatMap((p, j) => { const y = (c.a[a.id] || {})[p.id] || { v: {}, i: null }; return y.v.t ? [y.v.t, ''] : y.v.n == null ? ['', ''] : [n(y.v.n, N2), n(y.i, E, `ROUND(${col(c0 + 2 * j)}${r}*$B${r},2)`)]; })]); });
-  const aFi = A.length, rAj = A.length + 1;
-  A.push(['', '', '', 'SUMA JUNTAMENT AMB ALTRES CONCEPTES (NO ES REDACTEN EN EL CONTRACTE)', ...P.flatMap((p, j) => ['', n(c.p[p.id].aj, E, aFi >= aIni ? `SUM(${col(c0 + 2 * j + 1)}${aIni}:${col(c0 + 2 * j + 1)}${aFi})` : undefined)])]);
-  const rTot = A.length + 1;
-  A.push(['TOTAL DEL COMPARATIU', '', '', '', ...P.flatMap((p, j) => [d.adj === p.id ? 'ADJUDICAT' : '', n(c.p[p.id].total, E, `${col(c0 + 2 * j + 1)}${rSub}+${col(c0 + 2 * j + 1)}${rAj}`)]), '', n(c.pem, E), '', n(c.obj, E)]);
-  const rFin = A.length + 1;
-  A.push(['FINANCERS', '', '', '', ...P.flatMap((p) => ['', n(c.p[p.id].fin, E)]), 'K adjudicat', c.kAdj == null ? '' : n(c.kAdj, N2), 'K planificat', c.kPlan == null ? '' : n(c.kPlan, N2)]);
-  const rTf = A.length + 1;
-  A.push(['TOTAL COMPARATIU - INCLÒS FINANCERS', '', '', '', ...P.flatMap((p, j) => ['', n(c.p[p.id].totFin, E, `${col(c0 + 2 * j + 1)}${rTot}+${col(c0 + 2 * j + 1)}${rFin}`)])]);
-  A.push(['MILLORA SEGONS PLANIFICAT', '', '', '', ...P.flatMap((p, j) => ['', c.obj ? n(c.p[p.id].millora, PC, `1-${col(c0 + 2 * j + 1)}${rTf}/$${col(cObj + 1)}$${rTot}`) : '']), 'COEFICIENT PEC/PLANIFICAT', c.coef == null ? '' : n(c.coef, N2)]);
-  A.push([]);
-  A.push(['CONDICIONS DE PAGAMENT', '', '', '', ...P.flatMap((p) => [p.pagTipus || '', p.pagDies || ''])]);
-  A.push(['RETENCIÓ DE GARANTIA', '', '', '', ...P.flatMap((p) => [p.ret ? p.ret + '%' : '', ''])]);
-  A.push(['OBSERVACIONS', '', '', '', ...P.flatMap((p) => [p.obs || '', ''])]);
-  A.push([]);
-  const pa = c.adj;
-  A.push(['FORMA PAGAMENT', '', 'DATES', '', 'ADJUDICATARI', pa ? pa.nom || '' : '']);
-  A.push(['DIES:', pa ? pa.pagDies || '' : '', 'INICI', d.inici || '', 'IMPORT ADJUDICAT', pa ? n(c.impAdj, E) : '']);
-  A.push(['TIPUS:', pa ? pa.pagTipus || '' : '', 'FINAL', d.final || '']);
-  A.push(['RET.:', pa && pa.ret ? pa.ret + '%' : '', 'PENAL.', d.penal || '']);
-  A.push(['COMENTARIS', d.comentaris || '']);
-  A.push([], ['VALIDACIÓ I SIGNATURES'], ["CAP D'OBRA", '', "CAP D'ÀREA", '', 'DIRECCIÓ GENERAL'], [], ['DATA:', d.data || '', 'DATA:', '', 'DATA:']);
-  const ws = X.utils.aoa_to_sheet(A.map((r) => r.map((v) => (v && typeof v === 'object' && v.f === undefined && 'f' in v ? { t: v.t, v: v.v, z: v.z } : v))));
-  ws['!cols'] = [12, 10, 6, 55, ...P.flatMap(() => [11, 13]), 11, 13, 11, 13].map((wch) => ({ wch }));
-  const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'COMP');
-  return { blob: new Blob([X.write(wb, { type: 'array', bookType: 'xlsx' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), nom: x.nom + '.xlsx' };
+  const X = await ObradorLectura.exceljs(), x = cpDades(), { d, c, o, P } = x, wb = new X.Workbook();
+  const nP = Math.max(4, P.length), cPem = 6 + 2 * nP, cObj = cPem + 2, fi = cObj + 1, cVal = cPem - 2, js = [...Array(nP).keys()];
+  const ws = wb.addWorksheet('COMP', { views: [{ state: 'frozen', xSplit: 5, ySplit: 11, zoomScale: 70, showGridLines: false }], pageSetup: { paperSize: 8, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '6:11', horizontalCentered: true, margins: { left: 0.13, right: 0.09, top: 0.23, bottom: 0.3, header: 0.13, footer: 0.1 } }, headerFooter: { oddFooter: "&L&8Data d'impressió: &D&R&8&P / &N" } });
+  const L = (n) => ws.getColumn(n).letter, ref = (n, r) => L(n) + r, cp = (j) => 6 + 2 * j, dat = (s) => (/^\d{4}-\d\d-\d\d/.test(s || '') ? new Date(s.slice(0, 10) + 'T00:00:00Z') : s || null);
+  const GR = 'FFF2F2F2', GT = 'FFE3E3E3', GF = 'FFD9D9D9', GC = 'FFFFFFCC', N2 = '#,##0.00', E = '#,##0.00\\ "€"', EC = '_-* #,##0.00\\ "€"_-;\\-* #,##0.00\\ "€"_-;_-* "-"??\\ "€"_-;_-@_-', DL = '[$-403]d\\ mmmm" de "yyyy;@', PR = P.some((p) => nv(p.ret) % 1) ? '0.0%' : '0%';
+  const VORA = { t: 'thin', h: 'hair', m: 'medium' };
+  // vora: esquerra, dreta, dalt i baix (t fina, h molt fina, m gruixuda, - cap)
+  const pinta = (r1, c1, r2, c2, v, { sz = 12, b = 1, h, w = 'middle', wrap, fons, color, nf, vora = 'tttt', sangria, encongeix } = {}) => {
+    if (r1 !== r2 || c1 !== c2) ws.mergeCells(r1, c1, r2, c2); // abans del format: en combinar, totes les caselles agafen l'estil de la primera
+    for (let r = r1; r <= r2; r++) for (let k = c1; k <= c2; k++) {
+      const bo = {};
+      [['left', k === c1], ['right', k === c2], ['top', r === r1], ['bottom', r === r2]].forEach(([s, si], i) => { if (si && VORA[vora[i]]) bo[s] = { style: VORA[vora[i]] }; });
+      ws.getCell(r, k).style = { font: { name: 'Calibri', size: sz, bold: !!b, color: { argb: color || 'FF000000' } }, border: bo,
+        alignment: { vertical: w, ...(h ? { horizontal: h } : {}), ...(wrap ? { wrapText: true } : {}), ...(sangria ? { indent: sangria } : {}), ...(encongeix ? { shrinkToFit: true } : {}) },
+        ...(fons ? { fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: fons } } } : {}), ...(nf ? { numFmt: nf } : {}) };
+    }
+    if (v != null && v !== '') ws.getCell(r1, c1).value = v;
+  };
+  const F = (formula, result) => ({ formula, result: result == null ? '' : result }), alt = (r, h) => { ws.getRow(r).height = h; };
+  const linies = (t, w) => String(t || '').split('\n').reduce((a, s) => a + Math.max(1, Math.ceil(s.length / w)), 0);
+  [10.9, 10.8, 5.6, 50.8, 9.7, ...js.flatMap(() => [11.8, 13.8]), 11.8, 13.8, 11.8, 13.8].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+
+  /* Capçalera */
+  [20.1, 19.5, 19.5, 19.5, 15, 32.25, 12, 12, 12, 12, 33.6].forEach((h, i) => alt(i + 1, h));
+  ws.mergeCells('A1:C5');
+  const logo = await capçalera(x.emp.logo);
+  if (logo && logo.width) try {
+    const cv = document.createElement('canvas'), k = Math.min(1, 800 / logo.width); cv.width = Math.round(logo.width * k); cv.height = Math.round(logo.height * k); cv.getContext('2d').drawImage(logo, 0, 0, cv.width, cv.height);
+    const z = Math.min(190 / cv.width, 104 / cv.height); ws.addImage(wb.addImage({ base64: cv.toDataURL('image/png'), extension: 'png' }), { tl: { col: 0.1, row: 0.2 }, ext: { width: cv.width * z, height: cv.height * z }, editAs: 'oneCell' });
+  } catch (e) { console.warn('Logotip', e); }
+  pinta(1, 4, 5, 5, 'COMPARATIU DE COMPRES', { sz: 22, h: 'center', vora: '----' });
+  const pub = certPub(o), caps = [['ACTIVITAT', d.nom, 'DATA', dat(d.data), 'B.I.', pub ? pub.bi : null], ['OBRA', o.nom, 'N. OBRA', o.codi, 'D.G.', pub ? pub.dg : null], ["CAP D'OBRA", d.capObra, 'N. CONTRACTE', d.contracte, 'BAIXA', +o.baixa ? 1 - o.baixa / 100 : null]];
+  caps.forEach((q, i) => { const r = i + 2, v = (i ? 'h' : 'm') + (i === 2 ? 'm' : 'h');
+    pinta(r, 6, r, 7, q[0], { vora: 'mh' + v }); pinta(r, 8, r, cPem - 1, q[1], { vora: 'hm' + v, fons: GR });
+    pinta(r, cPem, r, cPem, q[2], { vora: 'mm' + v, encongeix: 1 }); pinta(r, cPem + 1, r, cPem + 1, q[3], { vora: '-m' + v, fons: GR, h: 'center', nf: i ? undefined : 'dd/mm/yyyy;@' });
+    pinta(r, cObj, r, cObj, q[4], { vora: 'mm' + v }); pinta(r, fi, r, fi, q[5], { vora: 'mm' + v, fons: GR, nf: i === 2 ? '0.0000' : '0.00' }); });
+  ['N. partida', 'Amid.', 'u', 'Descripció'].forEach((t, i) => pinta(6, i + 1, 11, i + 1, t, { h: 'center' }));
+  [['Empresa', 'nom'], ['C.I.F.', 'nif'], ['Contacte', 'contacte'], ['Telèfon', 'tel'], ['E-mail', 'email']].forEach(([t, k], i) => { pinta(6 + i, 5, 6 + i, 5, t, { h: 'left' });
+    js.forEach((j) => pinta(6 + i, cp(j), 6 + i, cp(j) + 1, (P[j] || {})[k], { h: 'center', fons: GR, vora: 'tt' + (i ? 'h' : 't') + 'h', b: i < 4, wrap: !i, encongeix: i > 0 })); });
+  pinta(11, 5, 11, 5, '', {});
+  pinta(6, cPem, 10, cPem + 1, +o.baixa ? 'PEC amb baixa' : 'PEC', { sz: 14, h: 'center', wrap: 1 }); pinta(6, cObj, 10, fi, 'COST OBJECTIU', { sz: 14, h: 'center', wrap: 1 });
+  for (let k = 6; k <= fi; k++) pinta(11, k, 11, k, k % 2 ? 'Import' : 'Preu', { h: 'center', fons: GT });
+
+  /* Partides i ajudes. N() fa que un preu escrit amb text («inclòs») compti zero. */
+  const imp = (k, r, v) => F(`ROUND(N(${ref(k, r)})*$B${r},2)`, v || 0), preu = (y) => (y ? y.v.t || y.v.n : null);
+  const fila = (r, q, aj) => { const g = { b: 0, fons: GR, vora: 'tthh' }, nf = aj ? N2 : EC;
+    pinta(r, 1, r, 1, q.codi, { ...g, h: 'center', encongeix: 1 }); pinta(r, 2, r, 2, q.am, { ...g, h: 'center', nf: N2 }); pinta(r, 3, r, 3, q.ut, { ...g, h: 'center' });
+    pinta(r, 4, r, 4, q.desc, { ...g, w: 'top', wrap: 1, vora: 't-hh' }); pinta(r, 5, r, 5, '', { ...g, vora: '-thh' });
+    js.forEach((j) => { const y = q.pr[j]; pinta(r, cp(j), r, cp(j), preu(y), { ...g, h: 'right', nf: N2, wrap: 1 }); pinta(r, cp(j) + 1, r, cp(j) + 1, imp(cp(j), r, y && y.i), { b: !aj, vora: 'tthh', nf }); });
+    [[cPem, q.pem, q.iPem], [cObj, q.obj, q.iObj]].forEach(([k, p, i]) => { pinta(r, k, r, k, p, { b: 0, vora: 'tthh', nf: N2, fons: k === cObj && !aj ? GC : undefined }); pinta(r, k + 1, r, k + 1, imp(k, r, i), { b: !aj, vora: 'tthh', nf: aj ? N2 : E }); });
+    alt(r, Math.min(405, 15.75 * Math.max(1, linies(q.desc, 48)))); };
+  let r = 12; const buida = { pr: [] };
+  const LL = d.linies.map((l) => { const z = c.l[l.id]; return { codi: l.codi, am: z.am, ut: l.ut, desc: l.desc, pr: P.map((p) => z.imp[p.id]), pem: preu({ v: cpVal(l.pem) }), iPem: z.pem, obj: preu({ v: cpVal(l.obj) }), iObj: z.obj }; });
+  while (LL.length < 9) LL.push(buida);
+  LL.forEach((q) => fila(r++, q));
+  const rSub = r++, parells = [...js.map((j) => [cp(j), P[j] && c.p[P[j].id]]), [cPem, { sub: c.pem, aj: 0, total: c.pem }, 1], [cObj, { sub: c.obj, aj: 0, total: c.obj }, 1]], suma = (k, a, b) => `SUM(${ref(k + 1, a)}:${ref(k + 1, b)})`;
+  alt(rSub, 24.75); pinta(rSub, 1, rSub, 5, '', { sz: 14 });
+  parells.forEach(([k, t, g]) => pinta(rSub, k, rSub, k + 1, F(suma(k, 12, rSub - 1), t ? t.sub : 0), { sz: 14, h: 'right', nf: g ? E : EC, fons: g ? GR : undefined }));
+  alt(r, 18); pinta(r, 1, r, 5, 'AJUDES / ALTRES CONCEPTES:', { h: 'center' }); pinta(r, 6, r, fi, '', { sz: 1 }); r++;
+  const rA = r, AA = d.ajudes.map((a) => { const am = evalua(a.am); return { am: isNaN(am) ? 0 : am, ut: a.ut, desc: a.desc, pr: P.map((p) => (c.a[a.id] || {})[p.id]) }; });
+  while (AA.length < 7) AA.push(buida);
+  AA.forEach((q) => fila(r++, q, 1));
+  const rAj = r++; alt(rAj, 23.25); pinta(rAj, 1, rAj, 5, ' SUMA JUNTAMENT AMB ALTRES CONCEPTES (NO ES REDACTEN EN EL CONTRACTE)', { sz: 14, encongeix: 1 });
+  parells.forEach(([k, t, g]) => pinta(rAj, k, rAj, k + 1, F(suma(k, rA, rAj - 1), t ? t.aj : 0), { sz: 14, h: 'right', nf: N2, fons: g ? GR : undefined }));
+
+  /* Totals. La fila amagada, com al model, porta el total de l'adjudicat per calcular les K. */
+  const rTot = r++, rAd = r++, rFin = r++, rTf = r++, rMi = r++, adj = c.adj ? P.indexOf(c.adj) : -1, tAd = c.adj ? c.p[c.adj.id].total : null;
+  alt(rTot, 25.5); pinta(rTot, 1, rTot, 5, 'TOTAL DEL COMPARATIU', { sz: 16, h: 'left' });
+  parells.forEach(([k, t, g], j) => { const f = F(`${ref(k, rSub)}+${ref(k, rAj)}`, t ? t.total : 0);
+    if (g) { pinta(rTot, k, rTot, k + 1, f, { sz: 16, h: 'right', nf: N2, fons: GF }); return; }
+    pinta(rTot, k, rTot, k, j === adj ? 1 : 0, { sz: 16, h: 'center', nf: '[=1]"☒";"☐"', vora: 't-tt' }); pinta(rTot, k + 1, rTot, k + 1, f, { sz: 16, nf: EC, vora: '-ttt', encongeix: 1 });
+    ws.getCell(rTot, k).dataValidation = { type: 'list', allowBlank: true, formulae: ['"0,1"'], showErrorMessage: true, errorTitle: 'Adjudicació', error: '1 = adjudicat, 0 = no adjudicat' };
+    ws.getCell(rAd, k).value = F(`IF(${ref(k, rTot)}=1,${ref(k + 1, rTot)},"")`, j === adj ? tAd : ''); });
+  ws.getRow(rAd).hidden = true;
+  const totAd = `SUM(${ref(6, rAd)}:${ref(cPem - 1, rAd)})`;
+  [rFin, rTf, rMi].forEach((q, i) => { alt(q, 25.5); pinta(q, 3, q, 5, ['FINANCERS', 'TOTAL COMPARATIU - INCLÒS FINANCERS', 'MILLORA SEGONS PLANIFICAT'][i], { h: 'left' }); });
+  js.forEach((j) => { const k = cp(j), p = P[j], t = p && c.p[p.id];
+    pinta(rFin, k, rFin, k + 1, t && t.fin ? t.fin : null, { sz: 14, h: 'right', nf: N2 }); pinta(rTf, k, rTf, k + 1, F(`${ref(k + 1, rTot)}+${ref(k, rFin)}`, t ? t.totFin : 0), { sz: 16, h: 'right', nf: N2 });
+    pinta(rMi, k, rMi, k + 1, F(`IF(OR(${ref(k, rTf)}=0,${ref(cObj, rTot)}=0),"",1-${ref(k, rTf)}/${ref(cObj, rTot)})`, t && t.totFin && c.obj ? t.millora : ''), { sz: 16, h: 'center', nf: '0%' }); });
+  [[cPem, 'K Adjudicat', c.kAdj], [cObj, 'K Planificat', c.kPlan]].forEach(([k, l, v]) => { pinta(rFin, k, rFin, k + 1, l, { h: 'center' }); pinta(rTf, k, rTf, k + 1, F(`IF(${totAd}=0,"",${ref(k, rTot)}/${totAd})`, v), { h: 'center', nf: '0.00' }); });
+  pinta(rMi, cPem, rMi, fi, F(`IF(${ref(cObj, rTot)}=0,"",${ref(cPem, rTot)}/${ref(cObj, rTot)})`, c.coef), { sz: 20, h: 'center', nf: '0.00' });
+  const cond = (rang, regles) => ws.addConditionalFormatting({ ref: rang, rules: regles.map(([f, color, fons], i) => ({ type: 'expression', priority: i + 1, formulae: [f], style: { font: { color: { argb: color } }, ...(fons ? { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: fons } } } : {}) } })) });
+  const num = (q, op) => `AND(ISNUMBER(${q}),${q}${op})`, mi = ref(6, rMi), kk = ref(cPem, rTf), co = ref(cPem, rMi);
+  cond(`${mi}:${ref(cPem - 1, rMi)}`, [[num(mi, '<0'), 'FF9C0006'], [num(mi, '>0'), 'FF00B050']]);
+  cond(`${kk}:${ref(fi, rTf)}`, [[num(kk, '<1'), 'FFFF0000'], [num(kk, '>1'), 'FF00B050']]);
+  cond(`${co}:${ref(fi, rMi)}`, [[num(co, '<0'), 'FF9C0006', 'FFFFC7CE'], [num(co, '=0'), 'FF9C5700', 'FFFFEB9C'], [num(co, '>0'), 'FF006100', 'FFC6EFCE']]);
+
+  /* Condicions i observacions */
+  alt(r++, 21.75); const rCo = r++, rRe = r++; alt(rCo, 24); alt(rRe, 24); alt(r++, 15.75); const rOb = r++;
+  pinta(rCo, 3, rCo, 5, 'CONDICIONS DE PAGAMENT'); pinta(rRe, 3, rRe, 5, 'RETENCIÓ DE GARANTIA'); pinta(rOb, 3, rOb, 5, 'OBSERVACIONS', { sz: 10, h: 'left' });
+  const diesN = (v) => (/^\s*\d+\s*$/.test(v ?? '') ? +v : v);
+  js.forEach((j) => { const k = cp(j), p = P[j] || {}, a = { sz: 10, h: 'center', fons: GR };
+    pinta(rCo, k, rCo, k, p.pagTipus, { ...a, encongeix: 1 }); pinta(rCo, k + 1, rCo, k + 1, diesN(p.pagDies), { ...a, encongeix: 1 }); pinta(rRe, k, rRe, k + 1, nv(p.ret) ? nv(p.ret) / 100 : null, { ...a, nf: PR });
+    pinta(rOb, k, rOb, k + 1, p.obs, { sz: 10, b: 0, h: 'left', wrap: 1 }); });
+  alt(rOb, Math.min(405, Math.max(66, 13.5 * Math.max(0, ...P.map((p) => linies(p.obs, 27))))));
+  pinta(rCo, cPem, rRe, cPem + 1, 'COEFICIENT', { sz: 16, h: 'center', vora: 't-tt' }); pinta(rCo, cObj, rRe, fi, 'PEC/PLANIFICAT', { sz: 16, h: 'center', wrap: 1, vora: '-ttt' });
+
+  /* Adjudicació i signatures */
+  alt(r++, 15.75); const rF = r; [24, 5.25, 18.75, 18.75, 18.75, 15.75, 41.45, 15.75, 15.75].forEach((h) => alt(r++, h));
+  const marques = js.map((j) => `${ref(cp(j), rTot)}=1`), quants = `(${marques.map((m) => `(${m})`).join('+')})`;
+  const tria = (f, v) => F(`IF(${quants}>1,"ERROR",${js.reduceRight((a, j) => `IF(${marques[j]},${f(j)},${a})`, '"PER ADJUDICAR"')})`, c.adj ? v : 'PER ADJUDICAR'), pa = c.adj || {}, text = (q) => `IF(${q}="","",${q})`;
+  pinta(rF, 1, rF, 2, 'FORMA PAGAMENT', { h: 'center' }); pinta(rF, 3, rF, 5, 'DATES', { h: 'center' }); pinta(rF, 6, rF, 10, 'ADJUDICATARI', { h: 'center' });
+  [['DIES:', (j) => text(ref(cp(j) + 1, rCo)), diesN(pa.pagDies), 'INICI', dat(d.inici) || 'A concretar'], ['TIPUS:', (j) => text(ref(cp(j), rCo)), pa.pagTipus, 'FINAL', dat(d.final) || 'A concretar'], ['RET.:', (j) => text(ref(cp(j), rRe)), nv(pa.ret) ? nv(pa.ret) / 100 : '', 'PENAL.', d.penal || 'Segons contracte']].forEach(([l, f, v, l2, v2], i) => { const q = rF + 2 + i, b = i === 2 ? 't' : '-';
+    pinta(q, 1, q, 1, l, { vora: 't-' + (i ? '-' : 't') + b }); pinta(q, 2, q, 2, tria(f, v), { h: 'center', nf: i === 2 ? PR : undefined, encongeix: 1 }); pinta(q, 3, q, 3, l2, { sz: 11, vora: 'tt' + (i ? '-' : 't') + b, encongeix: 1 }); pinta(q, 4, q, 5, v2, { h: 'center', fons: GR, nf: DL, encongeix: 1 }); });
+  pinta(rF + 2, 6, rF + 4, 10, tria((j) => text(ref(cp(j), 6)), pa.nom || ''), { sz: 20, h: 'center', wrap: 1, fons: 'FF9E3223', color: 'FFFFFFFF' });
+  pinta(rF + 6, 1, rF + 8, 2, 'COMENTARIS', { h: 'center' }); pinta(rF + 6, 3, rF + 8, 5, d.comentaris, { sz: 10, h: 'center', wrap: 1, fons: GR });
+  alt(rF + 6, Math.max(41.45, 13.5 * linies(d.comentaris, 62) - 31.5));
+  pinta(rF + 6, 6, rF + 6, 10, 'IMPORT ADJUDICAT', { h: 'center' }); pinta(rF + 7, 6, rF + 8, 10, tria((j) => ref(cp(j), rSub), c.impAdj), { sz: 18, h: 'center', nf: E });
+  pinta(rF, cVal, rF + 2, fi, 'VALIDACIÓ I SIGNATURES', { h: 'center' });
+  ["CAP D'OBRA", "CAP D'ÀREA", 'DIRECCIÓ GENERAL'].forEach((t, i) => { const k = cVal + 2 * i; pinta(rF + 3, k, rF + 3, k + 1, t, { h: 'center' }); pinta(rF + 4, k, rF + 7, k + 1, ''); pinta(rF + 8, k, rF + 8, k, 'DATA:', { h: 'left', sangria: 1, vora: 't-tt' }); pinta(rF + 8, k + 1, rF + 8, k + 1, i ? '' : dat(d.data), { h: 'right', sangria: 1, vora: '-ttt', nf: '[$-403]d\\ mmm\\ yyyy;@' }); });
+  // A3 d'una sola pàgina, com el model, mentre es pugui llegir bé; si no, les pàgines que calguin amb la capçalera repetida
+  let alt0 = 0, ample = 0; for (let q = 1; q <= rF + 8; q++) if (q !== rAd) alt0 += ws.getRow(q).height || 15; for (let k = 1; k <= fi; k++) ample += ws.getColumn(k).width * 5.6;
+  if (alt0 / 810 <= 1.4 * Math.max(1, ample / 1174)) ws.pageSetup.fitToHeight = 1;
+  ws.pageSetup.printArea = `A1:${ref(fi, rF + 8)}`;
+  return { blob: new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), nom: x.nom + '.xlsx' };
 }
 async function cpDoc(t) {
   if (CP.brut && CANWRITE && !(await cpDesa())) return;
