@@ -189,7 +189,7 @@ function modObra(o) {
 }
 const esObraPriv = (o) => modObra(o) === OB_PRIV;
 /* Camps que només tenen sentit en una licitació pública, i els de l'obra privada */
-const OB_NOMES_PUB = ['sepPlecs', 'plecPcap', 'plecPpt', 'plecMsg', 'licitacio', 'baixa', 'organ', 'expedient', 'classificacio', 'cpv', 'garDef'];
+const OB_NOMES_PUB = ['sepPlecs', 'plecPcap', 'plecPpt', 'plecMsg', 'licitacio', 'baixa', 'organ', 'expedient', 'classificacio', 'cpv', 'garDef', 'dirObra', 'dirExec'];
 const OB_NOMES_PRIV = ['sepPriv', 'docContracte', 'docPressupost'];
 (() => {
   const c = M.obres.camps, i = c.findIndex((f) => f.k === 'nom');
