@@ -1,9 +1,27 @@
 /* Partides: capítols propis de cada obra i importació d'un arxiu d'Excel. */
 const SENSE_CAP = 'Sense capítol';
+/* Les partides sense capítol van pel seu número (1, 2, 10, 2.1, PC.03…); si els codis no són una numeració, per l'ordre del pressupost */
+const NUM_PART = /^(?:[a-z]{1,3}[.\-\s]?)?\d+(?:[.\-]\d+)*\.?$/i;
+function cmpPart(ps) {
+  const cod = (p) => String(p.codi || '').trim(), num = ps.length > 0 && ps.every((p) => NUM_PART.test(cod(p)));
+  const perCodi = (a, b) => cod(a).localeCompare(cod(b), 'ca', { numeric: true }), perOrdre = (a, b) => (a.ordre ?? 1e9) - (b.ordre ?? 1e9);
+  return num ? (a, b) => perCodi(a, b) || perOrdre(a, b) : (a, b) => perOrdre(a, b) || perCodi(a, b);
+}
+/* Capítols de l'obra amb el bloc sense capítol ('') al lloc que li toca: darrere del capítol de la partida anterior */
+function capsOrd(oid, mk = 'partides') {
+  const l = capsObra(oid), ps = S[mk].filter((p) => p.obraId === oid), sense = ps.filter((p) => !p.capitol);
+  if (!sense.length || sense.length === ps.length) return [...l, ''];
+  const cmp = cmpPart(ps), prim = sense.sort(cmp)[0], ant = ps.filter((p) => p.capitol && cmp(p, prim) <= 0).sort(cmp).pop();
+  l.splice(ant ? l.indexOf(ant.capitol) + 1 : 0, 0, '');
+  return l;
+}
 /* Ordre de sempre: primer Partides i després Contradictòries; dins de cada una, per capítol (ordre de l'obra) i per l'ordre de la partida */
 function ordItems(oid, its) {
-  const ord = [...capsObra(oid), ''], k = (x) => [x.mk === 'modificats' ? 1 : 0, ord.indexOf(x.p.capitol || ''), x.p.ordre ?? 1e9];
-  return its.slice().sort((a, b) => { const p = k(a), q = k(b); return p[0] - q[0] || p[1] - q[1] || p[2] - q[2] || String(a.p.codi || '').localeCompare(String(b.p.codi || ''), 'ca', { numeric: true }); });
+  const ord = { partides: capsOrd(oid), modificats: capsOrd(oid, 'modificats') }, sense = {};
+  for (const mk of ['partides', 'modificats']) sense[mk] = cmpPart(its.filter((x) => x.mk === mk && !x.p.capitol).map((x) => x.p));
+  const cap = (x) => ord[x.mk].indexOf(x.p.capitol || '');
+  return its.slice().sort((a, b) => (a.mk === 'modificats') - (b.mk === 'modificats') || cap(a) - cap(b)
+    || (a.p.capitol ? (a.p.ordre ?? 1e9) - (b.p.ordre ?? 1e9) || String(a.p.codi || '').localeCompare(String(b.p.codi || ''), 'ca', { numeric: true }) : sense[a.mk](a.p, b.p)));
 }
 function capsObra(id) {
   const l = ((obra(id) || {}).capitols || []).slice();
@@ -80,11 +98,10 @@ listHtml = function (mk, fo) {
   const i = h.indexOf('<div class="tw">');
   if (!fo || i < 0) return h;
   const q = (mv(mk).q || '').toLowerCase();
-  const st = mv(mk).estat, rows = S[mk].filter((p) => p.obraId === fo && (!st || p.estat === st) && (!q || [p.codi, p.descripcio, p.capitol, p.unitat].some((v) => String(v || '').toLowerCase().includes(q))))
-    .sort((a, b) => (a.ordre ?? 1e9) - (b.ordre ?? 1e9) || String(a.codi).localeCompare(String(b.codi), 'ca', { numeric: true }));
+  const st = mv(mk).estat, rows = ordItems(fo, S[mk].filter((p) => p.obraId === fo && (!st || p.estat === st) && (!q || [p.codi, p.descripcio, p.capitol, p.unitat].some((v) => String(v || '').toLowerCase().includes(q)))).map((p) => ({ mk, p }))).map((x) => x.p);
   const cols = M[mk].cols.filter((c) => c !== 'obraId' && c !== 'capitol');
   const cap = (c) => (typeof c === 'object' ? c : { l: c === 'amidament' && mk === 'partides' ? etqAm(fo) : M[mk].camps.find((f) => f.k === c).l, num: ['money', 'num'].includes(M[mk].camps.find((f) => f.k === c).tp) });
-  const gr = [...capsObra(fo), ''].map((c) => ({ c, ps: rows.filter((p) => (p.capitol || '') === c) })).filter((g) => g.ps.length || (g.c && !q && mk === 'partides'));
+  const gr = capsOrd(fo, mk).map((c) => ({ c, ps: rows.filter((p) => (p.capitol || '') === c) })).filter((g) => g.ps.length || (g.c && !q && mk === 'partides'));
   const cos = gr.map((g) => { const t = g.ps.map(ptc), v = sum(t, (x) => x.venda);
     return `<tr class="cap"><td colspan="${cols.length}">${esc(g.c || SENSE_CAP)} <span class="small" style="font-weight:400">· ${g.ps.length} ${g.ps.length === 1 ? 'partida' : 'partides'} · venda ${fmtM(v)} · cost previst ${MF2.format(sum(t, (x) => x.costPrev))} · produït ${MF2.format(sum(t, (x) => x.produit))}</span></td></tr>`
       + g.ps.map((r) => `<tr data-act="edit" data-mk="${mk}" data-id="${esc(r.id)}">${cols.map((c, k) => { const x = c === 'amidamentVigent' && CANWRITE ? { h: `<input class="ed" data-act="amVig" data-col="av" data-mk="${mk}" data-id="${esc(r.id)}" id="av-${esc(r.id)}" inputmode="decimal" autocomplete="off" aria-label="Amidament vigent de ${esc(r.codi || '')}" value="${esc(fmtAm(amV(r)))}">`, num: 1 } : cellVal(mk, c, r); return `<td class="${x.num ? 'num' : ''} ${k === 0 || c === 'descripcio' ? 't-main' : ''}">${x.h}</td>`; }).join('')}</tr>`).join(''); }).join('');

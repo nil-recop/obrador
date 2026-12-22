@@ -104,6 +104,14 @@ if (new URLSearchParams(location.search).has('equip')) {
   if (new URLSearchParams(location.search).has('fora')) { posa('fora', 'f1', { nom: P.ob1, motiu: 'Vacances', des: dia(-2), fins: dia(5), per: P.ob1 }); posa('fora', 'f2', { nom: P.pr1, motiu: 'Baixa', des: dia(-1), fins: dia(10), per: P.ar1 }); }
   posa('oportunitats', 'pv1', { nom: 'Reforma integral pis Eixample', modalitat: 'Pressupost privat', client: 'Família Ferrer', contacte: 'Montse Ferrer', telefon: '600 000 000', estat: 'En estudi', import: 78000, presentacio: dia(6), visita: dia(-3), validesa: dia(36), tipus: 'Rehabilitació' });
 }
+// Ordre de les partides sense capítol: «or1» en té unes quantes sense; «or2», cap amb capítol i una (la 3) afegida a mà després d'importar
+posa('obres', 'or1', { codi: '10010', nom: 'Façana amb partides sense capítol', estat: 'En execució', capitols: ['Bastida', 'Enderrocs', 'Paraments', 'Seguretat i salut'] });
+[['1', 'Bastida', 'Muntatge i desmuntatge de bastida'], ['2', 'Bastida', 'Lloguer diari de bastida'], ['3', 'Seguretat i salut', 'Lones de protecció'], ['4', 'Enderrocs', "Repicat d'arrebossat"], ['5', 'Paraments', 'Estuc de calç'], ['6', 'Paraments', 'Reparació de línies de façana'],
+  ['7', '', 'Reparació de fissures'], ['8', '', "Neteja d'elements metàl·lics"], ['9', '', 'Neteja de la reixa'], ['10', '', 'Segellat de juntes de fusteria'], ['11', '', 'Baixants nous'], ['12', 'Seguretat i salut', 'Pla de seguretat']]
+  .forEach(([codi, capitol, descripcio], i) => posa('partides', 'or1-' + codi, { obraId: 'or1', codi, capitol, descripcio, unitat: 'm²', amidament: 100, preuVenda: 10 + i, costUnit: 7, executat: 0, ordre: i }));
+posa('obres', 'or2', { codi: '10011', nom: 'Obra sense capítols', estat: 'En execució' });
+['1', '2', '4', '10', '11'].forEach((codi, i) => posa('partides', 'or2-' + codi, { obraId: 'or2', codi, descripcio: 'Partida ' + codi, unitat: 'ut', amidament: 10, preuVenda: 100, costUnit: 70, executat: 0, ordre: i }));
+posa('partides', 'or2-3', { obraId: 'or2', codi: '3', descripcio: 'Partida 3, afegida a mà', unitat: 'ut', amidament: 10, preuVenda: 100, costUnit: 70, executat: 0 });
 window.FILES = files; window.CRIDES = []; window.PUJATS = {}; window.ROL = new URLSearchParams(location.search).get('rol') || 'gerent'; window.SUPER = true; window.ACCEPTAT = new URLSearchParams(location.search).has('nou') ? null : '2026-01-01';
 window.EMPRESES = [{ id: 'e1', nom: 'Empresa de Prova SL' }].concat(new URLSearchParams(location.search).has('dues') ? [{ id: 'e2', nom: 'Segona SL' }] : []);
 // ?ute: l'obra o2 és en UTE (80 %); la UTE és una empresa més (e3) i Plataforma la mostra sota l'empresa principal

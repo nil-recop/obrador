@@ -216,7 +216,7 @@ function controlHtml(id){
   if(!k.ps.length)return `<div class="empty"><b>Encara no hi ha partides en aquesta obra</b>Importa-les des de l'Excel de l'obra (codi, descripció, unitat, amidament, preu de venda i cost) o crea-les una a una. Amb elles tindràs aquí la producció, la desviació de cost i el marge final previst.${CANWRITE?`<div><button class="btn pri" data-act="import" data-obra="${esc(id)}">Importa des d'Excel</button> <button class="btn" data-act="new" data-mk="partides" data-def='${esc(JSON.stringify({obraId:id}))}'>+ Nova partida</button></div>`:''}</div>`;
   const pc=(a,b)=>b?fmtN(a/b*100)+'%':'—';
   const caps={};
-  capsObra(id).forEach(c=>{if(k.ps.some(p=>p.capitol===c))caps[c]={n:0,venda:0,produit:0,cost:0,desv:0,eac:0}});k.cs.forEach(x=>{const c=x.p.capitol||'Sense capítol';const g=caps[c]||(caps[c]={n:0,venda:0,produit:0,cost:0,desv:0,eac:0});g.n++;g.venda+=x.c.venda;g.produit+=x.c.produit;g.cost+=costRealDe(x.p);if(x.c.desv!=null)g.desv+=x.c.desv;g.eac+=x.c.eacF});
+  capsOrd(id).forEach(c=>{if(k.ps.some(p=>(p.capitol||'')===c))caps[c||'Sense capítol']={n:0,venda:0,produit:0,cost:0,desv:0,eac:0}});k.cs.forEach(x=>{const c=x.p.capitol||'Sense capítol';const g=caps[c]||(caps[c]={n:0,venda:0,produit:0,cost:0,desv:0,eac:0});g.n++;g.venda+=x.c.venda;g.produit+=x.c.produit;g.cost+=costRealDe(x.p);if(x.c.desv!=null)g.desv+=x.c.desv;g.eac+=x.c.eacF});
   const top=k.cs.filter(x=>x.c.desv!=null&&x.c.desv>0).sort((a,b)=>b.c.desv-a.c.desv).slice(0,6);
   const over=k.cs.filter(x=>x.c.pct>100).length;
   const sinImp=k.f.directe-k.costImp;

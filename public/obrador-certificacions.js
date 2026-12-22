@@ -36,10 +36,7 @@ const CD = { obra: '', id: '', d: null, brut: false, pend: [] }; // pend: fitxer
 const certsDe = (oid) => S.certificacions.filter((c) => c.obraId === oid).sort((a, b) => +a.num - +b.num);
 const certAnt = (oid, num, id) => certsDe(oid).filter((c) => c.id !== id && +c.num < +num).pop();
 const origenAnt = (oid, num, id) => +(certAnt(oid, num, id) || {}).origen || 0;
-const certItems = (oid) => {
-  const ord = [...capsObra(oid), ''], k = (x) => [x.mk === 'partides' ? 0 : 1, ord.indexOf(x.p.capitol || ''), x.p.ordre ?? 1e9];
-  return prodItems(oid).filter((x) => x.mk === 'partides' || ['Aprovat', 'Executat'].includes(x.p.estat)).sort((a, b) => { const p = k(a), q = k(b); return p[0] - q[0] || p[1] - q[1] || p[2] - q[2] || String(a.p.codi).localeCompare(String(b.p.codi), 'ca', { numeric: true }); });
-};
+const certItems = (oid) => prodItems(oid).filter((x) => x.mk === 'partides' || ['Aprovat', 'Executat'].includes(x.p.estat));
 const impL = (q, l) => r2((+q || 0) * (+l.pv || 0));
 const nv = (t) => { if (typeof t !== 'string') return +t || 0; const neg = /^\s*-/.test(t), n = t.trim() === '' ? 0 : pnum(t.replace('-', '')); return neg ? -n : n; };
 const DG_PUB = 13, BI_PUB = 6;
