@@ -46,6 +46,10 @@ Els treballadors i encarregats no tenen compte: cadascú té una fitxa a *Person
 
 `python -m http.server 8765 --bind 127.0.0.1` i obriu `http://localhost:8765/proves/` i `proves/lectura.html` (lectura de documents i d'Excel). Per veure la web amb dades inventades, obriu `proves/app.html`.
 
+## Certificacions de TCQ, Presto i Arquímedes (CYPE)
+
+A *Certificacions* de cada obra, «Adjunta TCQ, Presto o CYPE» desa el fitxer amb la certificació (carpeta «03 Certificacions») i n'omple els amidaments a origen amb els preus de l'obra. Llegeix BC3 (tipus 3, certificació), Excel i PDF; els formats propis (.tcq, .pzh, .presto…) només s'adjunten. Codi: `public/obrador-certfitxers.js`. Prova: `proves/certificacio-prova.bc3`. Cal haver executat `sql/12_tipus_fitxers.sql`, que permet pujar Excel, BC3 i formats propis.
+
 ## Pressupostos BC3 i hores per partida
 
 - *Partides → Importa Excel o BC3* llegeix arxius FIEBDC-3 (Presto, Arquímedes, TCQ…): capítols, amidaments, preus, text llarg i, de la descomposició, hores i cost de mà d'obra per unitat (`horesUnit`, `moUnit`, `matUnit`, `maqUnit`).

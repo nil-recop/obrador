@@ -19,13 +19,21 @@ const ObradorBC3 = (() => {
   const net = (c) => String(c || '').trim().replace(/#+$/, '');
   const neteja = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
+  /* Dates del format: DDMMAAAA o DDMMAA; si hi falta el zero del dia, s'hi posa */
+  function dataBc3(s) {
+    let t = String(s || '').replace(/\D/g, ''); if (t.length % 2) t = '0' + t;
+    if (t.length !== 8 && t.length !== 6) return '';
+    const d = t.slice(0, 2), m = t.slice(2, 4), a = t.length === 8 ? t.slice(4) : (+t.slice(4) < 80 ? '20' : '19') + t.slice(4);
+    return +d >= 1 && +d <= 31 && +m >= 1 && +m <= 12 ? `${a}-${m}-${d}` : '';
+  }
+
   function llegeix(buf) {
     const tx = typeof buf === 'string' ? buf : text(buf);
-    const C = new Map(), D = new Map(), Mm = new Map(), Tt = new Map(); let arrel = '', titol = '', prog = '';
+    const C = new Map(), D = new Map(), Mm = new Map(), Tt = new Map(); let arrel = '', titol = '', prog = '', cert = null;
     for (const reg of tx.split('~')) {
       if (!reg.trim()) continue;
       const f = reg.replace(/[\r\n]+$/, '').split('|'), t = f[0].trim().toUpperCase();
-      if (t === 'V') { prog = neteja(f[3]); titol = neteja((f[4] || '').split('\\')[0]); }
+      if (t === 'V') { prog = neteja(f[3]); titol = neteja((f[4] || '').split('\\')[0]); cert = { tipus: neteja(f[7]), num: parseInt(f[8], 10) || 0, data: dataBc3(f[9]) }; }
       else if (t === 'C') {
         const cods = (f[1] || '').split('\\').filter((x) => x.trim()), c0 = (cods[0] || '').trim(), k = net(c0);
         if (!k) continue;
@@ -76,12 +84,12 @@ const ObradorBC3 = (() => {
         const m = Mm.get(k + '\\' + x.c), am = isFinite(m) ? m : x.f * x.r, pv = preuDe(x.c), cap = ruta.join(' › ');
         const d = descomp(x.c, 1, new Set([x.c]), { mo: 0, mat: 0, maq: 0, hores: 0 });
         importFull += am * pv;
-        out.push({ codi: x.c, descripcio: (c.res || Tt.get(x.c) || x.c).slice(0, 600), text: (Tt.get(x.c) || '').slice(0, 4000), unitat: c.ut, amidament: r4(am), preuVenda: r4(pv), capitol: cap,
+        out.push({ codi: x.c, descripcio: (c.res || Tt.get(x.c) || x.c).slice(0, 600), text: (Tt.get(x.c) || '').slice(0, 4000), unitat: c.ut, amidament: r4(am), ambAmid: isFinite(m), preuVenda: r4(pv), capitol: cap,
           horesUnit: r4(d.hores), moUnit: r4(d.mo), matUnit: r4(d.mat), maqUnit: r4(d.maq) });
       }
     }
     recorre(arrel, [], new Set([arrel]));
-    return { titol: titol || (C.get(arrel) || {}).res || '', programa: prog, partides: out, capitols: caps.filter((c) => out.some((p) => p.capitol === c)), importFull: Math.round(importFull * 100) / 100 };
+    return { titol: titol || (C.get(arrel) || {}).res || '', programa: prog, cert, partides: out, capitols: caps.filter((c) => out.some((p) => p.capitol === c)), importFull: Math.round(importFull * 100) / 100 };
   }
   return { llegeix, text };
 })();

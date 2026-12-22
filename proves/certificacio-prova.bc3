@@ -1,0 +1,33 @@
+~V|ITEC|FIEBDC-3/2016\30112026|TCQ|\\|ANSI||3|2|30112026||
+~C|OBRA##||Reforma de l'escola Montseny|0|301126|0|
+~D|OBRA##|01#\1\1\02#\1\1\03#\1\1\04#\1\1\|
+~C|01#||ENDERROCS|0|301126|0|
+~D|01#|K2135223\1\320\K2182301\1\860\K2194421\1\430\|
+~C|K2135223|m2|Enderroc d'envà de ceràmica de 10 cm de gruix, amb mitjans manuals i càrrega manual sobre contenidor|8.42|301126|0|
+~M|01#\K2135223|1\1\|320|\\320\\\\|
+~C|K2182301|m2|Repicat d'enguixat en parament vertical, amb mitjans manuals i càrrega de runa|9.15|301126|0|
+~M|01#\K2182301|1\1\|860|\\860\\\\|
+~C|K2194421|m2|Arrencada de paviment ceràmic, amb mitjans manuals i càrrega manual de runa sobre contenidor|11.3|301126|0|
+~M|01#\K2194421|1\1\|430|\\430\\\\|
+~C|02#||RESIDUS I AÏLLAMENTS|0|301126|0|
+~D|02#|K2R64267\1\71.5\K7C2A531\1\310\|
+~C|K2R64267|m3|Transport de residus a instal·lació autoritzada amb camió de 12 t|14.86|301126|0|
+~M|02#\K2R64267|2\1\|71.5|\\71.5\\\\|
+~C|K7C2A531|m2|Aïllament amb planxes de poliestirè extrudit de 60 mm de gruix|17.95|301126|0|
+~M|02#\K7C2A531|2\1\|310|\\310\\\\|
+~C|03#||REVESTIMENTS I PAVIMENTS|0|301126|0|
+~D|03#|K83B2134\1\255\K8122112\1\215.4\K9DC1131\1\96.25\XPA00121\1\2\|
+~C|K83B2134|m2|Extradossat de plaques de guix laminat de 15 mm amb estructura de 48 mm|31.4|301126|0|
+~M|03#\K83B2134|3\1\|255|\\255\\\\|
+~C|K8122112|m2|Enguixat a bona vista sobre parament vertical interior, amb guix B1|10.85|301126|0|
+~M|03#\K8122112|3\1\|215.4|\\215.4\\\\|
+~C|K9DC1131|m2|Paviment de gres porcellànic premsat, preu alt, col·locat amb adhesiu C2|42.6|301126|0|
+~M|03#\K9DC1131|3\1\|96.25|\\96.25\\\\|
+~C|XPA00121|u|Reforç de forjat amb perfil HEB 160 en obertura nova|486|301126|0|
+~M|03#\XPA00121|3\1\|2|\\2\\\\|
+~C|04#||TANCAMENTS I PINTURA|0|301126|0|
+~D|04#|KAF1A2C5\1\14\K898J2A0\1\0\|
+~C|KAF1A2C5|u|Finestra d'alumini lacat amb trencament de pont tèrmic, dues fulles batents|612.5|301126|0|
+~M|04#\KAF1A2C5|4\1\|14|\\14\\\\|
+~C|K898J2A0|m2|Pintat de parament vertical de guix, amb pintura plàstica i acabat llis|5.2|301126|0|
+~M|04#\K898J2A0|4\1\|0|\\0\\\\|

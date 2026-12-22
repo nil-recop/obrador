@@ -29,7 +29,7 @@ function lletres(n) {
 }
 
 /* ---------- Dades ---------- */
-const CD = { obra: '', id: '', d: null, brut: false };
+const CD = { obra: '', id: '', d: null, brut: false, pend: [] }; // pend: fitxers adjuntats encara sense desar
 const certsDe = (oid) => S.certificacions.filter((c) => c.obraId === oid).sort((a, b) => +a.num - +b.num);
 const certAnt = (oid, num, id) => certsDe(oid).filter((c) => c.id !== id && +c.num < +num).pop();
 const origenAnt = (oid, num, id) => +(certAnt(oid, num, id) || {}).origen || 0;
@@ -68,15 +68,15 @@ function certNova(oid) {
   if (mes > mesAra()) mes = mesAra();
   const d = { obraId: oid, num: u ? +u.num + 1 : 1, mes, des: mes + '-01', fins: fiMes(mes), data: fiMes(mes), estat: 'Esborrany', iva: (obra(oid) || {}).certIva || '21%', notes: '' };
   certOmple(oid, d, '', true);
-  Object.assign(CD, { obra: oid, id: '', d, brut: true });
+  Object.assign(CD, { obra: oid, id: '', d, brut: true, pend: [] });
 }
 function certObre(id) {
   const { id: _, ...c } = S.certificacions.find((x) => x.id === id), d = JSON.parse(JSON.stringify(c));
   d.mes = d.mes || String(d.data || today()).slice(0, 7); d.des = d.des || d.mes + '-01'; d.fins = d.fins || fiMes(d.mes); d.iva = d.iva || (obra(d.obraId) || {}).certIva || '21%';
   if (d.linies && d.estat === 'Esborrany') certOmple(d.obraId, d, id);
-  Object.assign(CD, { obra: d.obraId, id, d, brut: false });
+  Object.assign(CD, { obra: d.obraId, id, d, brut: false, pend: [] });
 }
-const certTanca = () => Object.assign(CD, { obra: '', id: '', d: null, brut: false });
+const certTanca = () => Object.assign(CD, { obra: '', id: '', d: null, brut: false, pend: [] });
 
 /* ---------- Pantalla ---------- */
 const _listCe = listHtml;
@@ -86,7 +86,7 @@ listHtml = function (mk, fo) {
 };
 function certLlista(oid) {
   const cs = certsDe(oid), e = econ(oid), tot = e.contracte + e.modAp;
-  return `<div class="tools"><span style="flex:1"></span>${CANWRITE ? '<button class="btn pri sm" data-act="ceNova">+ Nova certificació</button>' : ''}</div>` + (cs.length ? `<div class="tw"><table><thead><tr><th>Certificació</th><th>Data</th><th class="num">Certificació mensual</th><th class="num">A origen</th><th class="num">% certificat</th><th class="num">Pendent</th><th>Detall</th><th>Estat</th></tr></thead><tbody>${cs.map((c) => `<tr data-act="edit" data-mk="certificacions" data-id="${esc(c.id)}"><td class="t-main">Certificació ${esc(c.num)}</td><td>${fmtD(c.data)}</td><td class="num">${fmtM(certPer(c))}</td><td class="num">${fmtM(c.origen)}</td><td class="num">${tot ? fmtN((+c.origen || 0) / tot * 100) + '%' : '—'}</td><td class="num">${fmtM(tot - (+c.origen || 0))}</td><td>${c.linies ? 'Per partides' : '<span class="muted">Només import</span>'}</td><td>${pill(c.estat)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty"><b>Encara no hi ha cap certificació</b>Marca la producció del mes i crea la primera.</div>');
+  return `<div class="tools"><span style="flex:1"></span>${certBotoFitxer('sm')}${CANWRITE ? '<button class="btn pri sm" data-act="ceNova">+ Nova certificació</button>' : ''}</div>` + (cs.length ? `<div class="tw"><table><thead><tr><th>Certificació</th><th>Data</th><th class="num">Certificació mensual</th><th class="num">A origen</th><th class="num">% certificat</th><th class="num">Pendent</th><th>Detall</th><th>Fitxer</th><th>Estat</th></tr></thead><tbody>${cs.map((c) => `<tr data-act="edit" data-mk="certificacions" data-id="${esc(c.id)}"><td class="t-main">Certificació ${esc(c.num)}</td><td>${fmtD(c.data)}</td><td class="num">${fmtM(certPer(c))}</td><td class="num">${fmtM(c.origen)}</td><td class="num">${tot ? fmtN((+c.origen || 0) / tot * 100) + '%' : '—'}</td><td class="num">${fmtM(tot - (+c.origen || 0))}</td><td>${c.linies ? 'Per partides' : '<span class="muted">Només import</span>'}</td><td>${certFitxerCell(c)}</td><td>${pill(c.estat)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty"><b>Encara no hi ha cap certificació</b>Marca la producció del mes i crea la primera.</div>');
 }
 function certHtml(oid) {
   const d = CD.d, t = certTot(d, oid, CD.id), prev = certAnt(oid, d.num, CD.id), bl = d.estat !== 'Esborrany' || !CANWRITE, dis = bl ? 'disabled' : '', antEd = !bl && prev && !prev.linies;
@@ -111,8 +111,8 @@ function certHtml(oid) {
    ${camp('iva', 'IVA', `<select id="ce-iva" data-cf="iva" ${dis}>${op(M.obres.camps.find((f) => f.k === 'certIva').o, d.iva)}</select>`)}
    ${camp('estat', 'Estat', `<select id="ce-estat" data-cf="estat" ${CANWRITE ? '' : 'disabled'}>${op(['Esborrany', 'Presentada', 'Conformada', 'Facturada', 'Cobrada'], d.estat)}</select>`)}
    ${d.linies ? '' : camp('origen', 'Import a origen (€)', `<input id="ce-origen" class="ed" data-col="ceo" data-cf="origen" inputmode="decimal" value="${esc(typeof d.origen === 'string' ? d.origen : fmtN(d.origen))}" ${dis}>`)}
-  </div>${d.linies ? (bl ? (CANWRITE ? '<div class="small" style="margin-top:8px">Aquesta certificació ja no és un esborrany: els amidaments queden fixats. Per canviar-los, torna-la a Esborrany.</div>' : '') : `<div class="small" style="margin-top:8px">Els amidaments surten de Producció de ${esc(nomMesC(d.mes).toLowerCase())}; els que canviïs aquí queden marcats i no toquen la producció. <button class="btn sm" data-act="ceRefa">Torna a agafar tota la producció</button></div>`) : `<div class="small" style="margin-top:8px">Aquesta certificació només té l'import.${bl ? '' : ' <button class="btn sm" data-act="ceDetall">Genera el detall per partides</button>'}</div>`}</div></section>
-  <div id="ce-av"></div>${taula('partides', 'Partides')}${taula('modificats', 'Partides contradictòries')}
+  </div>${d.linies ? (bl ? (CANWRITE ? '<div class="small" style="margin-top:8px">Aquesta certificació ja no és un esborrany: els amidaments queden fixats. Per canviar-los, torna-la a Esborrany.</div>' : '') : `<div class="small" style="margin-top:8px">${d.deFitxer ? `Els amidaments surten del fitxer ${esc(d.deFitxer)}` : `Els amidaments surten de Producció de ${esc(nomMesC(d.mes).toLowerCase())}`}; els que canviïs aquí queden marcats i no toquen la producció. <button class="btn sm" data-act="ceRefa">Torna a agafar tota la producció</button></div>`) : `<div class="small" style="margin-top:8px">Aquesta certificació només té l'import.${bl ? '' : ' <button class="btn sm" data-act="ceDetall">Genera el detall per partides</button>'}</div>`}</div></section>
+  ${certFitxersHtml(d)}<div id="ce-av"></div>${taula('partides', 'Partides')}${taula('modificats', 'Partides contradictòries')}
   <section class="panel"><h2>Resum</h2><div class="econ-g"><table><tbody>${[['Certificat a origen actual', 'to'], ['Certificat a origen anterior', 'ta'], ['Certificació mensual', 'tm'], ['IVA', 'ti'], ['Total a facturar', 'tt']].map(([l, k]) => `<tr style="cursor:default"><td${['tm', 'tt'].includes(k) ? ' style="font-weight:600"' : ''} data-cl="${k}">${l}</td><td class="num" data-cr="${k}"></td></tr>`).join('')}</tbody></table></div></section>
   <div class="barra"><span id="ce-st" class="small"></span><span class="sp"></span>${CANWRITE ? `${CD.id ? '<button class="btn danger" data-act="ceDel">Elimina</button>' : ''}<button class="btn" data-act="ceTorna">Tanca</button><button class="btn pri" data-act="ceDesa">Desa la certificació</button>` : ''}</div>`;
 }
@@ -158,6 +158,7 @@ async function certDesa() {
   if (!(+d.num > 0)) { toast('Falta el número de certificació.'); return false; }
   if (certsDe(CD.obra).some((c) => c.id !== CD.id && +c.num === +d.num)) { toast('Ja hi ha una certificació amb aquest número.'); return false; }
   const net = { ...d, num: +d.num, origen: t.origen }; if (d.linies) net.linies = d.linies.map((l) => ({ ...l, or: nv(l.or), ant: nv(l.ant) }));
+  if (CD.pend.length && !(await certPujaFitxers(net))) return false;
   const id = CD.id || newId('ce'), nova = !CD.id;
   try { await save('certificacions', id, net); } catch (e) { return false; }
   logA(`${nova ? 'Nova certificació' : 'Actualitzada la certificació'} ${d.num} de ${obraTxt(CD.obra)} · ${d.estat}`);
@@ -281,7 +282,7 @@ document.addEventListener('click', async (e) => {
   if (!CD.d) return;
   if (t === 'ceTorna') { if (CD.brut && !a.classList.contains('arm')) { a.classList.add('arm'); a.textContent = 'Surt sense desar'; return; } certTanca(); paint(); }
   else if (t === 'ceDesa') certDesa();
-  else if (t === 'ceRefa') { certOmple(CD.obra, CD.d, CD.id, true); CD.brut = true; paint(); }
+  else if (t === 'ceRefa') { delete CD.d.deFitxer; certOmple(CD.obra, CD.d, CD.id, true); CD.brut = true; paint(); }
   else if (t === 'ceDetall') { certOmple(CD.obra, CD.d, CD.id, true); CD.brut = true; paint(); }
   else if (t === 'cePdf') certDocument('pdf'); else if (t === 'ceXls') certDocument('xls');
   else if (t === 'ceDel') { if (!a.classList.contains('arm')) { a.classList.add('arm'); a.textContent = 'Confirma: elimina'; return; } const n = CD.d.num, o = CD.obra; try { await remove('certificacions', CD.id); } catch (x) { return; } logA(`Eliminada la certificació ${n} de ${obraTxt(o)}`); certTanca(); toast('Certificació eliminada.'); paint(); }
