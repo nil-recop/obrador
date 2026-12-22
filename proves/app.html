@@ -104,14 +104,18 @@ if (new URLSearchParams(location.search).has('equip')) {
   if (new URLSearchParams(location.search).has('fora')) { posa('fora', 'f1', { nom: P.ob1, motiu: 'Vacances', des: dia(-2), fins: dia(5), per: P.ob1 }); posa('fora', 'f2', { nom: P.pr1, motiu: 'Baixa', des: dia(-1), fins: dia(10), per: P.ar1 }); }
   posa('oportunitats', 'pv1', { nom: 'Reforma integral pis Eixample', modalitat: 'Pressupost privat', client: 'Família Ferrer', contacte: 'Montse Ferrer', telefon: '600 000 000', estat: 'En estudi', import: 78000, presentacio: dia(6), visita: dia(-3), validesa: dia(36), tipus: 'Rehabilitació' });
 }
-// Ordre de les partides sense capítol: «or1» en té unes quantes sense; «or2», cap amb capítol i una (la 3) afegida a mà després d'importar
-posa('obres', 'or1', { codi: '10010', nom: 'Façana amb partides sense capítol', estat: 'En execució', capitols: ['Bastida', 'Enderrocs', 'Paraments', 'Seguretat i salut'] });
-[['1', 'Bastida', 'Muntatge i desmuntatge de bastida'], ['2', 'Bastida', 'Lloguer diari de bastida'], ['3', 'Seguretat i salut', 'Lones de protecció'], ['4', 'Enderrocs', "Repicat d'arrebossat"], ['5', 'Paraments', 'Estuc de calç'], ['6', 'Paraments', 'Reparació de línies de façana'],
-  ['7', '', 'Reparació de fissures'], ['8', '', "Neteja d'elements metàl·lics"], ['9', '', 'Neteja de la reixa'], ['10', '', 'Segellat de juntes de fusteria'], ['11', '', 'Baixants nous'], ['12', 'Seguretat i salut', 'Pla de seguretat']]
+// Ordre per codi: «or1» amb capítols entrats en desordre i dues partides sense capítol; «or2» sense capítols i la 3 afegida a mà; «or3» i l'estudi «eor» amb codis de lletres
+posa('obres', 'or1', { codi: '10010', nom: 'Façana amb capítols', estat: 'En execució', capitols: ['Bastida', 'Enderrocs', 'Paraments', 'Seguretat i salut', 'Zinc', 'Serralleria', 'Estructura'] });
+[['1', 'Bastida', 'Muntatge de bastida'], ['2', 'Bastida', 'Lloguer de bastida'], ['3', 'Seguretat i salut', 'Lones de protecció'], ['4', 'Enderrocs', "Repicat d'arrebossat"], ['5', 'Paraments', 'Estuc de calç'], ['6', 'Paraments', 'Reparació de línies'],
+  ['7', '', 'Neteja de façana'], ['8', '', 'Segellat de juntes'], ['9', 'Estructura', 'Reparació de fissures'], ['10', 'Serralleria', 'Neteja de reixes'], ['11', 'Zinc', 'Baixants nous'], ['12', 'Seguretat i salut', 'Pla de seguretat']]
   .forEach(([codi, capitol, descripcio], i) => posa('partides', 'or1-' + codi, { obraId: 'or1', codi, capitol, descripcio, unitat: 'm²', amidament: 100, preuVenda: 10 + i, costUnit: 7, executat: 0, ordre: i }));
 posa('obres', 'or2', { codi: '10011', nom: 'Obra sense capítols', estat: 'En execució' });
 ['1', '2', '4', '10', '11'].forEach((codi, i) => posa('partides', 'or2-' + codi, { obraId: 'or2', codi, descripcio: 'Partida ' + codi, unitat: 'ut', amidament: 10, preuVenda: 100, costUnit: 70, executat: 0, ordre: i }));
 posa('partides', 'or2-3', { obraId: 'or2', codi: '3', descripcio: 'Partida 3, afegida a mà', unitat: 'ut', amidament: 10, preuVenda: 100, costUnit: 70, executat: 0 });
+posa('obres', 'or3', { codi: '10012', nom: 'Obra amb codis de catàleg', estat: 'En execució' });
+[['K8B1', 'Pintat de reixes'], ['E612', 'Paret de maó'], ['K215', 'Enderroc de paret'], ['', 'Partida sense codi'], ['E61', 'Envà ceràmic'], ['K215', 'Enderroc de paret, segona planta']]
+  .forEach(([codi, descripcio], i) => posa('partides', 'or3-' + i, { obraId: 'or3', codi, descripcio, unitat: 'm²', amidament: 10, preuVenda: 100, costUnit: 70, executat: 0, ordre: i }));
+posa('estudis', 'eor', { nom: "Estudi per provar l'ordre", estat: 'En curs', preus: [], partides: [['10', 'B'], ['2', 'A'], ['1', 'A'], ['3', 'B'], ['', 'A']].map(([codi, cap], i) => ({ id: 'eo' + i, codi, cap, desc: 'Partida ' + codi, ut: 'ut', am: 1, pv: 10 })) });
 window.FILES = files; window.CRIDES = []; window.PUJATS = {}; window.ROL = new URLSearchParams(location.search).get('rol') || 'gerent'; window.SUPER = true; window.ACCEPTAT = new URLSearchParams(location.search).has('nou') ? null : '2026-01-01';
 window.EMPRESES = [{ id: 'e1', nom: 'Empresa de Prova SL' }].concat(new URLSearchParams(location.search).has('dues') ? [{ id: 'e2', nom: 'Segona SL' }] : []);
 // ?ute: l'obra o2 és en UTE (80 %); la UTE és una empresa més (e3) i Plataforma la mostra sota l'empresa principal

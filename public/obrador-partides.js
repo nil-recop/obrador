@@ -1,32 +1,26 @@
 /* Partides: capítols propis de cada obra i importació d'un arxiu d'Excel. */
 const SENSE_CAP = 'Sense capítol';
-/* Les partides sense capítol van pel seu número (1, 2, 10, 2.1, PC.03…); si els codis no són una numeració, per l'ordre del pressupost */
-const NUM_PART = /^(?:[a-z]{1,3}[.\-\s]?)?\d+(?:[.\-]\d+)*\.?$/i;
-function cmpPart(ps) {
-  const cod = (p) => String(p.codi || '').trim(), num = ps.length > 0 && ps.every((p) => NUM_PART.test(cod(p)));
-  const perCodi = (a, b) => cod(a).localeCompare(cod(b), 'ca', { numeric: true }), perOrdre = (a, b) => (a.ordre ?? 1e9) - (b.ordre ?? 1e9);
-  return num ? (a, b) => perCodi(a, b) || perOrdre(a, b) : (a, b) => perOrdre(a, b) || perCodi(a, b);
+/* Les partides van sempre pel codi, amb els números per valor (2 abans de 10). Sense codi, al final; amb el mateix codi, per l'ordre del pressupost */
+function cmpCodi(a, b) {
+  const x = String(a.codi || '').trim(), y = String(b.codi || '').trim();
+  return !x - !y || x.localeCompare(y, 'ca', { numeric: true }) || (a.ordre ?? 1e9) - (b.ordre ?? 1e9);
 }
-/* Capítols de l'obra amb el bloc sense capítol ('') al lloc que li toca: darrere del capítol de la partida anterior */
-function capsOrd(oid, mk = 'partides') {
-  const l = capsObra(oid), ps = S[mk].filter((p) => p.obraId === oid), sense = ps.filter((p) => !p.capitol);
-  if (!sense.length || sense.length === ps.length) return [...l, ''];
-  const cmp = cmpPart(ps), prim = sense.sort(cmp)[0], ant = ps.filter((p) => p.capitol && cmp(p, prim) <= 0).sort(cmp).pop();
-  l.splice(ant ? l.indexOf(ant.capitol) + 1 : 0, 0, '');
-  return l;
+/* Capítols ('' = sense capítol) segons el codi de la seva primera partida; els que no en tenen cap, al final */
+function capsPerCodi(caps, ps, cap = (p) => p.capitol) {
+  const prim = new Map();
+  ps.forEach((p) => { const c = cap(p) || '', q = prim.get(c); if (!q || cmpCodi(p, q) < 0) prim.set(c, p); });
+  return caps.slice().sort((a, b) => { const p = prim.get(a), q = prim.get(b); return !p - !q || (p && q ? cmpCodi(p, q) : 0); });
 }
-/* Ordre de sempre: primer Partides i després Contradictòries; dins de cada una, per capítol (ordre de l'obra) i per l'ordre de la partida */
+const capsOrd = (oid, mk = 'partides') => capsPerCodi([...capsObra(oid), ''], S[mk].filter((p) => p.obraId === oid));
+/* Ordre de sempre: primer Partides i després Contradictòries; dins de cada una, per capítol i per codi */
 function ordItems(oid, its) {
-  const ord = { partides: capsOrd(oid), modificats: capsOrd(oid, 'modificats') }, sense = {};
-  for (const mk of ['partides', 'modificats']) sense[mk] = cmpPart(its.filter((x) => x.mk === mk && !x.p.capitol).map((x) => x.p));
-  const cap = (x) => ord[x.mk].indexOf(x.p.capitol || '');
-  return its.slice().sort((a, b) => (a.mk === 'modificats') - (b.mk === 'modificats') || cap(a) - cap(b)
-    || (a.p.capitol ? (a.p.ordre ?? 1e9) - (b.p.ordre ?? 1e9) || String(a.p.codi || '').localeCompare(String(b.p.codi || ''), 'ca', { numeric: true }) : sense[a.mk](a.p, b.p)));
+  const ord = { partides: capsOrd(oid), modificats: capsOrd(oid, 'modificats') }, cap = (x) => ord[x.mk].indexOf(x.p.capitol || '');
+  return its.slice().sort((a, b) => (a.mk === 'modificats') - (b.mk === 'modificats') || cap(a) - cap(b) || cmpCodi(a.p, b.p));
 }
 function capsObra(id) {
-  const l = ((obra(id) || {}).capitols || []).slice();
-  [...S.partides, ...S.modificats].filter((p) => p.obraId === id).forEach((p) => { if (p.capitol && !l.includes(p.capitol)) l.push(p.capitol); });
-  return l;
+  const l = ((obra(id) || {}).capitols || []).slice(), ps = S.partides.filter((p) => p.obraId === id);
+  [...ps, ...S.modificats.filter((p) => p.obraId === id)].forEach((p) => { if (p.capitol && !l.includes(p.capitol)) l.push(p.capitol); });
+  return capsPerCodi(l, ps);
 }
 async function desaCaps(id, l) { const { id: _, ...o } = obra(id); await save('obres', id, { ...o, capitols: l }); }
 (() => {
@@ -128,7 +122,7 @@ function obreCaps(id) {
   drawer(`Capítols · ${obraTxt(id)}`, `<div class="muted" style="font-size:13px">Aquests capítols només són d'aquesta obra. Si en canvies el nom, canvia a totes les seves partides.</div><div id="cap-l" style="display:flex;flex-direction:column;gap:6px">${l.map((c) => capRow(c, [...S.partides, ...S.modificats].filter((p) => p.obraId === id && p.capitol === c).length)).join('')}</div><div><button class="btn sm" data-act="capNou" type="button">+ Afegeix un capítol</button></div>`,
     `<span class="sp"></span><button class="btn" data-act="close">Cancel·la</button><button class="btn pri" data-act="capDesa" data-id="${esc(id)}">Desa</button>`);
 }
-const capRow = (c, n) => `<div class="cap-row"><button class="btn sm" type="button" data-act="capPuja" aria-label="Puja">↑</button><input value="${esc(c)}" data-cap="${esc(c)}" aria-label="Nom del capítol" maxlength="300"><span class="small" style="white-space:nowrap">${n} part.</span>${n ? '' : '<button class="btn sm" type="button" data-act="capTreu" aria-label="Treu el capítol">×</button>'}</div>`;
+const capRow = (c, n) => `<div class="cap-row"><input value="${esc(c)}" data-cap="${esc(c)}" aria-label="Nom del capítol" maxlength="300"><span class="small" style="white-space:nowrap">${n} part.</span>${n ? '' : '<button class="btn sm" type="button" data-act="capTreu" aria-label="Treu el capítol">×</button>'}</div>`;
 async function capDesa(id) {
   const fs = [...document.querySelectorAll('#cap-l input')].map((x) => ({ vell: x.dataset.cap, nou: x.value.trim() })).filter((x) => x.nou || x.vell);
   if (fs.some((x) => !x.nou)) { toast('Hi ha un capítol sense nom.'); return; }
@@ -237,7 +231,6 @@ document.addEventListener('click', (e) => {
   if (t === 'caps') obreCaps(a.dataset.id);
   else if (t === 'capNou') { $('#cap-l').insertAdjacentHTML('beforeend', capRow('', 0)); $('#cap-l').lastElementChild.querySelector('input').focus(); }
   else if (t === 'capTreu') fila.remove();
-  else if (t === 'capPuja') { if (fila.previousElementSibling) fila.previousElementSibling.before(fila); }
   else if (t === 'capDesa') capDesa(a.dataset.id);
   else if (t === 'ixDesa') ixDesa();
 });
