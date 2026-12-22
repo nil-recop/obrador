@@ -9,6 +9,7 @@
    Res no es desa fins que es desa la certificació: camps `docs` (fitxers), `deFitxer` (nom del que n'ha omplert els amidaments) i `mapaFitxer` (partides relacionades a mà). */
 const ObradorCertLectura = (() => {
   const net = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`´]/g, "'").replace(/\s+/g, ' ').trim();
+  const pla = (s) => net(String(s || '').normalize('NFKC')).replace(/[^a-z0-9]/g, '');
   const codi = (s) => net(s).replace(/\s/g, '').replace(/#+$/, '');
   const clau = (f) => codi(f.codi) + '|' + net(f.capitol);
   const mots = (s) => new Set(net(s).split(/[^a-z0-9·]+/).filter((x) => x.length > 3));
@@ -30,10 +31,18 @@ const ObradorCertLectura = (() => {
       if (a.length === b.length) a.forEach((i, k) => posa(i, b[k], 'codi'));
       else if (tots.length === 1) a.forEach((i) => posa(i, tots[0], 'suma'));
     });
-    // Mateixa descripció i unitat
+    // Mateixa descripció i unitat: si n'hi ha de repetides, la del capítol més semblant i, si empaten, per ordre
+    const pre = (s) => pla(s).slice(0, 80), arrel = (s) => new Set(net(s).split(/[^a-z0-9]+/).filter((x) => x.length > 3).map((x) => x.slice(0, 5)));
+    const capSim = (a, b) => { if (net(a) === net(b)) return 1; const A = arrel(a), B = arrel(b), n = [...A].filter((x) => B.has(x)).length; return A.size && B.size ? 0.95 * n / Math.max(A.size, B.size) : 0; };
+    const par = [], lp = ls.map((l) => pre(l.desc));
     idx.forEach((i) => {
-      if (out[i]) return; const d = net(fs[i].descripcio).slice(0, 80); if (d.length < 8) return;
-      const c = ls.filter((x) => lliure(x) && net(x.desc).slice(0, 80) === d && ut(x.ut) === ut(fs[i].unitat)); if (c.length === 1) posa(i, c[0], 'descripcio');
+      if (out[i] || pre(fs[i].descripcio).length < 8) return;
+      const fp = pre(fs[i].descripcio);
+      ls.forEach((l, j) => { if (lp[j] === fp && lliure(l) && ut(l.ut) === ut(fs[i].unitat)) par.push({ i, j, l, sencera: pla(l.desc).slice(0, 500) === pla(fs[i].descripcio).slice(0, 500), cap: capSim(l.cap, fs[i].capitol) }); });
+    });
+    const quants = (k, v) => par.filter((x) => x[k] === v).length, unic = new Set(par.filter((x) => quants('i', x.i) === 1 && quants('j', x.j) === 1));
+    par.sort((a, b) => b.sencera - a.sencera || b.cap - a.cap || a.i - b.i || a.j - b.j).forEach((x) => {
+      if (!out[x.i] && lliure(x.l)) posa(x.i, x.l, (x.sencera || x.cap >= 0.5) && (x.cap >= 0.5 && x.sencera || unic.has(x)) ? 'igual' : 'descripcio');
     });
     return out;
   }
@@ -81,7 +90,45 @@ const ObradorCertLectura = (() => {
   const UTS = /^(m|ml|m2|m²|m3|m³|ut|u|ud|uds|un|h|kg|t|tn|pa|p\.a\.?|l|mes|dia|km|jor|conj|cj|cjt|ha|%)\.?$/i;
   const NUMR = /^-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?$|^-?\d+\.\d+$/;
   const CODI = /^(?=[\w.\-]*\d)[A-Z0-9][\w.\-]{0,19}$/i;
+  /* Relació valorada amb el codi entre parèntesis: «1  m2  (CODI) Descripció  projecte  mes  a origen  preu  import».
+     El número de davant és l'ordre dins del capítol, no el codi. Hi surten totes les partides, també les que van a zero. */
+  const PARTP = /^(\d{1,4})\s+(\S+)\s+\(([^()\s]{2,24})\)\s*(.*)$/, FINUM = /\s(-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2,3})$/;
+  function dePdfParentesi(ls, L) {
+    const out = [], caps = [], xs = ls.flatMap((l) => l.cel.filter((c) => /^\([^()\s]{2,24}\)\s/.test(c.s)).map((c) => c.x)).sort((a, b) => a - b), xd = xs[xs.length >> 1]; let cur = null;
+    ls.forEach((l) => {
+      const t = net(l.text), mc = /^(capitol|capitulo|subcapitol|subcapitulo|titol|titulo)(?:\s+(\d))?\s/.exec(t);
+      if (mc && l.cel.length > 1) {
+        const niv = /^cap/.test(mc[1]) ? 1 : /^sub/.test(mc[1]) ? 2 : +mc[2] || 2;
+        caps.length = Math.min(caps.length, niv); caps[niv] = l.cel.slice(l.cel.length > 2 ? 2 : 1).map((c) => c.s).join(' '); cur = null; return;
+      }
+      const ns = [], c = l.cel.map((x) => x.s); while (c.length && NUMR.test(c[c.length - 1])) ns.unshift(L.nombre(c.pop()));
+      let tx = c.join(' '); const m = PARTP.exec(tx);
+      if (m && UTS.test(m[2]) && ns.length >= 2) {
+        let d = m[4], f; if ((f = FINUM.exec(d))) { ns.unshift(L.nombre(f[1])); d = d.slice(0, f.index); }
+        const n = ns.length, quadra = (a, b, x) => Math.abs(a * b - x) <= Math.max(0.006, Math.abs(x) * 0.0015), imp = ns[n - 1];
+        let q = null, pv = 0;
+        // Amb import: l'amidament i el preu que el donen, començant pels de més a la dreta. Sense import: amidament zero.
+        if (imp) { for (let j = n - 2; j > 0 && q == null; j--) for (let i = j - 1; i >= 0 && q == null; i--) if (ns[i] && ns[j] && quadra(ns[i], ns[j], imp)) { q = ns[i]; pv = ns[j]; } }
+        else { q = 0; pv = ns.slice(0, -1).filter((x) => x).pop() || 0; if (n > 3 && ns[n - 3] && pv === ns[n - 2] && ns[n - 3] * pv < 0.005) q = ns[n - 3]; }
+        cur = { codi: m[3], descripcio: d.trim(), unitat: m[2].replace(/\.$/, ''), capitol: caps.filter(Boolean).join('. '), q: q == null ? 0 : q, pv, dubte: q == null };
+        out.push(cur); return;
+      }
+      // Continuació de la descripció: només el text alineat amb la seva columna
+      if (/^total\b/.test(t)) cur = null;
+      else if (cur && Math.abs(l.cel[0].x - xd) < 4 && cur.descripcio.length < 1200) cur.descripcio += ' ' + l.cel.map((x) => x.s).join(' ');
+    });
+    return out;
+  }
+  /* Execució material a origen que diu el mateix PDF, per comprovar que s'ha llegit tot */
+  const totalPdf = (ls, L) => { for (const l of ls) { const t = net(l.text), m = /execucio material.*origen/.test(t) && /(-?\d[\d.]*,\d{2})\s*(?:€|eur\w*)?$/.exec(t); if (m) return L.nombre(m[1]); } return null; };
   function dePdf(ls, L) {
+    if (ls.filter((l) => PARTP.test(l.text.replace(/\s+/g, ' '))).length) {
+      const partides = dePdfParentesi(ls, L);
+      if (partides.length) {
+        const T = ls.map((l) => net(l.text)).join('\n'), n = /certificacio\s*n[º°o.]*\s*:?\s*(\d{1,3})\b(?![/.,]\d)/.exec(T), f = /data certificacio\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(T);
+        return { tipus: 'PDF', programa: /\btcq/.test(T) ? 'TCQ' : '', num: n ? +n[1] : 0, data: f ? `${f[3].length === 2 ? '20' + f[3] : f[3]}-${f[2].padStart(2, '0')}-${f[1].padStart(2, '0')}` : '', esCert: true, origen: true, total: totalPdf(ls, L), partides };
+      }
+    }
     const cels = (l) => l.cel.flatMap((c) => { const s = c.s.replace(/\s*(€|eur(os)?)\s*$/i, '').trim(), t = s.split(' '); return t.length > 1 && t.every((x) => NUMR.test(x)) ? t : [s]; }).filter(Boolean);
     const tot = ls.map((l) => net(l.text)), cap0 = tot.find((t) => /preu|precio/.test(t) && /amidament|medicio|quantitat|cantidad/.test(t)) || '';
     const preuPrimer = cap0 && cap0.search(/preu|precio/) < cap0.search(/amidament|medicio|quantitat|cantidad/), out = []; let cap = '', cur = null;
@@ -206,7 +253,7 @@ function cfRelaciona() {
 }
 /* Amidament a origen que quedaria a cada línia, amb els avisos */
 function cfCalcula() {
-  const t = cfDesti(), C = ObradorCertLectura, fs = CF.x.partides, per = new Map();
+  const t = cfDesti(), C = ObradorCertLectura, x0 = CF.x, fs = x0.partides, per = new Map();
   fs.forEach((f, i) => { const r = CF.rel[i]; if (r) { if (!per.has(r.id)) per.set(r.id, []); per.get(r.id).push({ f, com: r.com }); } });
   const k = C.coeficient(t.d.linies.flatMap((l) => (per.get(l.id) || []).map(({ f }) => [l.pv, f.pv])));
   let faltaP = 0;
@@ -221,12 +268,12 @@ function cfCalcula() {
     if (g.some(({ com }) => com === 'suma')) av.push(`Suma de ${g.length} partides del fitxer`);
     if (g.some(({ com }) => com === 'descripcio')) av.push('Relacionada per la descripció');
     else if (g.some(({ f, com }) => com !== 'mà' && !C.semblen(f.descripcio, l.desc))) av.push('Mateix codi, descripció diferent');
-    if (g.some(({ f }) => f.dubte)) av.push('El fitxer no en porta l\'amidament');
+    if (g.some(({ f }) => f.dubte)) av.push(x0.tipus === 'PDF' ? 'No s\'ha pogut llegir l\'amidament' : 'El fitxer no en porta l\'amidament');
     return { l, ant, ara, q, hi: true, av };
   });
   const sense = fs.map((f, i) => ({ f, i })).filter(({ f, i }) => !CF.rel[i] && f.q);
   const imp = (g) => r2(files.reduce((s, x) => s + impL(g(x), x.l), 0));
-  return { t, k, files, sense, faltaP, fitxer: r2(fs.reduce((s, f) => s + f.q * f.pv, 0)), origen: imp((x) => x.q), ara: imp((x) => x.ara), ant: origenAnt(CF.oid, t.d.num, t.id) };
+  return { t, k, files, sense, faltaP, fitxer: r2(fs.reduce((s, f) => s + (x0.total != null ? r2(f.q * f.pv) : f.q * f.pv), 0)), origen: imp((x) => x.q), ara: imp((x) => x.ara), ant: origenAnt(CF.oid, t.d.num, t.id) };
 }
 function cfPinta() {
   const c = $('#cf-cos'); if (!c || !CF) return;
@@ -247,7 +294,8 @@ function cfPinta() {
   const amb = T.files.filter((f) => f.hi), av = amb.filter((f) => f.av.length), avis = [];
   if (bloq) avis.push(`La certificació ${esc(dt.num)} és «${esc(dt.estat)}» i té els amidaments fixats: el fitxer només s'hi pot adjuntar.`);
   if (x.pressupost || (x.tipus === 'BC3' && !x.esCert)) avis.push('El BC3 no diu que sigui una certificació. Comprova que no sigui el pressupost: els amidaments han de ser els certificats.');
-  if (x.tipus === 'PDF') avis.push('És un PDF: revisa els amidaments. Amb el BC3 la lectura és exacta.');
+  if (x.total != null && Math.abs(x.total - T.fitxer) > 0.05) avis.push(`El PDF diu ${fmtM(x.total)} d'execució material a origen i se n'han llegit ${fmtM(T.fitxer)}: revisa els amidaments.`);
+  else if (x.tipus === 'PDF' && x.total == null) avis.push('És un PDF: revisa els amidaments. Amb el BC3 la lectura és exacta.');
   if (T.k && Math.abs(T.k - 1) > 0.005) avis.push(`Els preus de l'obra són els del fitxer × ${fmtN(T.k, 4)}. L'Obrador hi aplica els de l'obra.`);
   if (T.sense.length) avis.push(`${T.sense.length === 1 ? 'Hi ha 1 partida certificada del fitxer' : `Hi ha ${T.sense.length} partides certificades del fitxer`} sense relacionar: ${fmtM(sum(T.sense, ({ f }) => f.q * f.pv))} no hi entraran.`);
   const opl = T.t.d.linies.map((l) => op(l.id, `${l.codi} ${cfTalla(l.desc, 60)}`)).join('');
