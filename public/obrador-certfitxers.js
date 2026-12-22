@@ -2,8 +2,9 @@
    S'adjunten a una certificació de l'obra i n'omplen els amidaments a origen:
    - BC3 (FIEBDC-3): és el format comú de tots tres. Una certificació porta al registre ~V el tipus 3, el número i la data,
      i als registres ~M els amidaments a origen.
+   - Excel: es busca la columna d'amidament a origen (o la del mes) i es pot canviar.
    - PDF: es llegeix el que es pot (amidament × preu = import) i cal revisar-ho.
-   Decisió del Nil (22-12-2026): només s'admeten PDF i BC3.
+   Decisió del Nil (22-12-2026): només s'admeten PDF, BC3 i Excel, no els formats propis dels programes.
    Els preus sempre són els de l'obra: del fitxer només se n'agafen els amidaments.
    Res no es desa fins que es desa la certificació: camps `docs` (fitxers), `deFitxer` (nom del que n'ha omplert els amidaments) i `mapaFitxer` (partides relacionades a mà). */
 const ObradorCertLectura = (() => {
@@ -52,6 +53,30 @@ const ObradorCertLectura = (() => {
       partides: r.partides.map((p) => { const dubte = amb && !p.ambAmid && p.amidament === 1; return { codi: p.codi, descripcio: p.descripcio, unitat: p.unitat, capitol: p.capitol, q: dubte ? 0 : p.amidament, pv: p.preuVenda, dubte }; }) };
   }
 
+  /* ---------- Excel ---------- */
+  const AM = /amid|medic|quantitat|cantidad|\bcant\b|\bquant/, NO = /import|preu|precio|€|%|cost|\bcert/, ORI = /origen|acumulat|acumulad/, MES = /\bmes\b|mensual|actual|parcial|periode|periodo/, ALT = /previst|projecte|proyecto|pressupost|presupuesto|contract|contrato|anterior|pendent|pendiente|total/;
+  function columnesXls(rows, L) {
+    const { m, ini } = L.columnes(rows), n = Math.max(0, ...rows.map((r) => r.length)), tx = (v) => (typeof v === 'number' || v == null ? '' : String(v).replace(/\s+/g, ' ').trim());
+    const omple = (r) => { let u = ''; return Array.from({ length: n }, (_, j) => { u = tx((r || [])[j]) || u; return u; }); };
+    let i2 = ini; const sota = rows[ini] || [];
+    const sub = sota.filter((v) => tx(v)).length > 1 && !sota.some((v) => tx(v) && isFinite(L.nombre(v)) || typeof v === 'number') && sota.some((v) => ORI.test(net(v)) || MES.test(net(v)));
+    if (sub) i2++;
+    const cap = ini ? rows[ini - 1] : [], capF = sub ? omple(cap) : Array.from({ length: n }, (_, j) => tx(cap[j])), dalt = ini > 1 && rows[ini - 2].filter((v) => tx(v)).length > 1 ? omple(rows[ini - 2]) : [];
+    const etq = Array.from({ length: n }, (_, j) => [dalt[j], capF[j], sub ? tx(sota[j]) : ''].filter(Boolean).join(' · '));
+    const numer = etq.map((_, j) => rows.slice(i2).filter((r) => typeof r[j] === 'number' || (tx(r[j]) && isFinite(L.nombre(r[j])))).length > 0);
+    const punts = (j) => { const e = net(etq[j]); if (!numer[j] || !AM.test(e) || NO.test(e.replace(/certifica\w*/g, ''))) return -1; return ORI.test(e) ? 4 : /anterior/.test(e) ? 0 : MES.test(e) ? 3 : ALT.test(e) ? 1 : 2; };
+    let am = -1, mil = -1; etq.forEach((_, j) => { const p = punts(j); if (p > mil) { mil = p; am = j; } });
+    if (am < 0 && m.am != null) am = m.am;
+    return { m, ini: i2, etq, numer, am, origen: am < 0 || !(MES.test(net(etq[am])) && !ORI.test(net(etq[am]))) };
+  }
+  function deXls(full, L, am) {
+    const c = full.c || (full.c = columnesXls(full.rows, L)), col = am == null ? c.am : am, m = { ...c.m, am: col < 0 ? null : col, imp: null, cost: null };
+    Object.keys(m).forEach((k) => { if (m[k] == null || (k !== 'am' && m[k] === col)) delete m[k]; });
+    const e = net(c.etq[col] || '');
+    return { tipus: 'Excel', programa: '', num: 0, data: '', esCert: true, origen: !(MES.test(e) && !ORI.test(e)), col,
+      partides: m.am == null ? [] : L.partides(full.rows, m, c.ini).partides.map((p) => ({ codi: p.codi, descripcio: p.descripcio, unitat: p.unitat, capitol: p.capitol, q: p.amidament, pv: p.preuVenda })) };
+  }
+
   /* ---------- PDF ---------- */
   const UTS = /^(m|ml|m2|m²|m3|m³|ut|u|ud|uds|un|h|kg|t|tn|pa|p\.a\.?|l|mes|dia|km|jor|conj|cj|cjt|ha|%)\.?$/i;
   const NUMR = /^-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?$|^-?\d+\.\d+$/;
@@ -83,7 +108,7 @@ const ObradorCertLectura = (() => {
     const T = tot.join('\n'), mn = /certificacio\w*\s*(?:num\w*\.?|n[º°o]\.?|:)?\s*:?\s*(\d{1,3})\b(?![/.,]\d)/.exec(T);
     return { tipus: 'PDF', programa: /\btcq/.test(T) ? 'TCQ' : /\bpresto\b/.test(T) ? 'Presto' : /arquimedes|\bcype/.test(T) ? 'Arquímedes' : '', num: mn ? +mn[1] : 0, data: '', esCert: true, origen: true, partides: out };
   }
-  return { net, clau, relaciona, coeficient, preuOk, semblen, ut, deBc3, dePdf };
+  return { net, clau, relaciona, coeficient, preuOk, semblen, ut, deBc3, columnesXls, deXls, dePdf };
 })();
 if (typeof module !== 'undefined') module.exports = ObradorCertLectura;
 
@@ -95,12 +120,14 @@ if (typeof document !== 'undefined') {
   document.head.append(s);
 }
 /* ---------- Fitxers adjunts ---------- */
-const CF_EXT = ['pdf', 'bc3'];
+const CF_EXT = ['pdf', 'bc3', 'xlsx', 'xls', 'xlsm', 'ods', 'csv'];
+const CF_TIPUS = { pdf: 'application/pdf', csv: 'text/csv', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel', xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12', ods: 'application/vnd.oasis.opendocument.spreadsheet' };
+const CF_ACCEPT = CF_EXT.map((x) => '.' + x).join(',');
 const CF_CARP = '03 Certificacions';
 const cfTalla = (s, n) => { const t = String(s || ''); return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t; };
-let CF = null; // lectura oberta: { oid, file, nom, fid, on, x, rel, origen, resta, err }
+let CF = null; // lectura oberta: { oid, file, nom, fid, on, x, fulls, full, rel, origen, resta, err }
 
-const certBotoFitxer = (cl) => (CANWRITE && ASSETS ? `<label class="btn ${cl || ''}" for="cf-file">Adjunta certificació</label><input type="file" id="cf-file" accept=".pdf,.bc3" hidden>` : '');
+const certBotoFitxer = (cl) => (CANWRITE && ASSETS ? `<label class="btn ${cl || ''}" for="cf-file">Adjunta certificació</label><input type="file" id="cf-file" accept="${CF_ACCEPT}" hidden>` : '');
 const certDocs = (c) => (c.docs || []).map((id) => S.fitxers.find((f) => f.id === id && !f.paperera)).filter(Boolean);
 const certFitxerCell = (c) => { const d = certDocs(c); return d.length ? `<button class="btn sm" data-act="veuDoc" data-id="${esc(d[d.length - 1].id)}">Veure${d.length > 1 ? ` (${d.length})` : ''}</button>` : '<span class="muted">—</span>'; };
 function certFitxersHtml(d) {
@@ -116,7 +143,7 @@ async function certPujaFitxers(net) {
   for (const f of CD.pend.slice()) {
     toast(`Pujant ${f.name}…`);
     try {
-      const r = await ASSETS.upload(f, { type: fext(f.name) === 'pdf' ? 'application/pdf' : 'application/octet-stream' }), id = newId('f');
+      const r = await ASSETS.upload(f, { type: CF_TIPUS[fext(f.name)] || 'application/octet-stream' }), id = newId('f');
       await save('fitxers', id, { nom: f.name, owner: CD.obra, carpeta: CF_CARP, etiquetes: `Certificació ${net.num}`, versions: [{ asset: r.id, nom: f.name, mida: r.sizeBytes, tipus: r.contentType, data: new Date().toISOString(), per: (ME && ME.id) || null }] });
       net.docs = [...(net.docs || []), id]; CD.d.docs = net.docs; CD.pend = CD.pend.filter((x) => x !== f);
     } catch (e) { toast(`No s'ha pogut pujar ${f.name}. La certificació no s'ha desat.`); return false; }
@@ -127,15 +154,15 @@ async function certPujaFitxers(net) {
 /* ---------- Lectura ---------- */
 async function cfObre(file, fid) {
   const oid = CD.d ? CD.obra : qObra(), e = fext(file.name);
-  if (!CF_EXT.includes(e)) { toast(`«${file.name}»: només s'hi poden adjuntar fitxers PDF o BC3.`); return; }
+  if (!CF_EXT.includes(e)) { toast(`«${file.name}»: només s'hi poden adjuntar fitxers PDF, BC3 o Excel.`); return; }
   if (file.size > 20 * 1048576) { toast(`«${file.name}» supera el límit de 20 MB.`); return; }
-  const cf = CF = { oid, file, nom: file.name, fid: fid || '', dins: !!CD.d, on: '', x: null, rel: [], origen: true, resta: 'ant', err: '' };
+  const cf = CF = { oid, file, nom: file.name, fid: fid || '', dins: !!CD.d, on: '', x: null, fulls: null, full: 0, rel: [], origen: true, resta: 'ant', err: '' };
   drawer('Certificació d\'un altre programa', `<div class="small">${esc(file.name)}</div><div id="cf-cos">Llegint…</div>`, `<span class="sp"></span><button class="btn" data-act="close">Cancel·la</button>${fid ? '' : '<button class="btn" data-act="cfNomes" disabled>Només adjunta</button>'}<button class="btn pri" data-act="cfFes" disabled>Omple la certificació</button>`);
   $('#drawerHost .drawer').classList.add('cf');
   const L = ObradorLectura, C = ObradorCertLectura;
   try {
     if (e === 'bc3') cf.x = C.deBc3(ObradorBC3.llegeix(await file.arrayBuffer()));
-    else {
+    else if (e === 'pdf') {
       const doc = await L.obrePdf(file), ls = [], n = Math.min(doc.numPages, 300);
       for (let i = 1; i <= n; i++) {
         if (i % 5 === 1 && CF === cf && $('#cf-cos')) $('#cf-cos').textContent = `Llegint la pàgina ${i} de ${doc.numPages}…`;
@@ -144,10 +171,13 @@ async function cfObre(file, fid) {
         p.cleanup();
       }
       doc.destroy(); cf.x = C.dePdf(ls, L);
+    } else {
+      cf.fulls = await L.llibre(file); if (!cf.fulls.length) throw new Error('el full és buit');
+      const n = cf.fulls.map((f) => C.deXls(f, L).partides.length); cf.full = n.indexOf(Math.max(...n)); cf.x = C.deXls(cf.fulls[cf.full], L);
     }
   } catch (er) { cf.err = `No s'ha pogut llegir: ${er.message || 'format desconegut'}.`; }
   if (CF !== cf || !$('#cf-cos')) return;
-  if (cf.x) { cf.origen = cf.x.origen; if (!cf.x.partides.length) { cf.x = null; cf.err = 'No s\'hi ha trobat cap partida amb amidament.'; } }
+  if (cf.x) { cf.origen = cf.x.origen; if (!cf.x.partides.length && !cf.fulls) { cf.x = null; cf.err = 'No s\'hi ha trobat cap partida amb amidament.'; } }
   cfTria(); cfRelaciona(); cfPinta();
 }
 /* On va: la certificació oberta; si no, la del mateix número o l'esborrany de l'últim mes; si no, una de nova */
@@ -206,7 +236,10 @@ function cfPinta() {
   const sel = CF.dins ? '' : camp('cf-on', 'Certificació', `<select id="cf-on">${op('', `Nova: certificació ${CF.on ? Math.max(0, ...cs.map((q) => +q.num || 0)) + 1 : dt.num}`, !CF.on)}${cs.slice().reverse().map((q) => op(q.id, `Certificació ${q.num} · ${q.estat}`, q.id === CF.on)).join('')}</select>`);
   const nomes = !x || bloq; bF.style.display = nomes ? 'none' : ''; bF.disabled = true; if (bN) { bN.disabled = false; bN.classList.toggle('pri', nomes); }
   if (!x) { c.innerHTML = `<div class="banner"><p>${esc(CF.err)}</p></div>${sel ? `<div class="cf-o">${sel}</div>` : ''}`; return; }
+  const full = CF.fulls && CF.fulls[CF.full], cols = full ? full.c : null;
   const ops = `<div class="cf-o">${sel}
+    ${CF.fulls && CF.fulls.length > 1 ? camp('cf-full', 'Full', `<select id="cf-full">${CF.fulls.map((f, i) => op(i, f.nom, i === CF.full)).join('')}</select>`) : ''}
+    ${cols ? camp('cf-col', 'Columna dels amidaments', `<select id="cf-col">${x.col < 0 ? op(-1, 'Tria la columna', true) : ''}${cols.etq.map((l, i) => (cols.numer[i] ? op(i, l || `Columna ${i + 1}`, i === x.col) : '')).join('')}</select>`) : ''}
     ${camp('cf-ori', 'Els amidaments del fitxer són', `<select id="cf-ori">${op('1', 'A origen', CF.origen)}${op('0', 'Només del mes', !CF.origen)}</select>`)}
     ${T && T.faltaP ? camp('cf-resta', `Partides que no són al fitxer (${T.faltaP})`, `<select id="cf-resta">${op('ant', 'Com a la certificació anterior', CF.resta === 'ant')}${op('prod', 'Com les té ara l\'Obrador', CF.resta === 'prod')}</select>`) : ''}</div>`;
   if (!T) { c.innerHTML = ops + '<div class="banner"><p>No s\'hi ha trobat cap partida amb amidament.</p></div>'; return; }
@@ -246,6 +279,7 @@ if (typeof document !== 'undefined') {
     if (t.id === 'cf-file') { const f = t.files[0]; t.value = ''; if (f) cfObre(f); return; }
     if (!CF || !$('#cf-cos')) return;
     if (t.id === 'cf-on') { CF.on = t.value; cfRelaciona(); }
+    else if (t.id === 'cf-full' || t.id === 'cf-col') { if (t.id === 'cf-full') CF.full = +t.value; CF.x = ObradorCertLectura.deXls(CF.fulls[CF.full], ObradorLectura, t.id === 'cf-col' ? +t.value : null); CF.origen = CF.x.origen; cfRelaciona(); }
     else if (t.id === 'cf-ori') CF.origen = t.value === '1';
     else if (t.id === 'cf-resta') CF.resta = t.value;
     else if (t.dataset.cfr != null) CF.rel[+t.dataset.cfr] = t.value ? { id: t.value, com: 'mà' } : null;
