@@ -1,9 +1,11 @@
 /* Partides: capítols propis de cada obra i importació d'un arxiu d'Excel. */
 const SENSE_CAP = 'Sense capítol';
-/* Les partides van sempre pel codi, amb els números per valor (2 abans de 10). Sense codi, al final; amb el mateix codi, per l'ordre del pressupost */
+/* Les partides van sempre pel codi, per ordre alfabètic i amb les numeracions per valor (2 abans de 10, PC.2 abans de PC.10); els codis
+   de catàleg (K8B1, K2153A) van lletra a lletra. Sense codi, al final; amb el mateix codi, per l'ordre del pressupost */
+const clauCodi = (c) => String(c || '').trim().split(/([.\-/\s]+)/).map((t) => t.replace(/^\d+$|^([a-z]+)(\d{1,3})$/i, (m, l, n) => (l ? l + n.padStart(4, '0') : m.padStart(12, '0')))).join('');
 function cmpCodi(a, b) {
-  const x = String(a.codi || '').trim(), y = String(b.codi || '').trim();
-  return !x - !y || x.localeCompare(y, 'ca', { numeric: true }) || (a.ordre ?? 1e9) - (b.ordre ?? 1e9);
+  const x = clauCodi(a.codi), y = clauCodi(b.codi);
+  return !x - !y || x.localeCompare(y, 'ca') || (a.ordre ?? 1e9) - (b.ordre ?? 1e9);
 }
 /* Capítols ('' = sense capítol) segons el codi de la seva primera partida; els que no en tenen cap, al final */
 function capsPerCodi(caps, ps, cap = (p) => p.capitol) {
