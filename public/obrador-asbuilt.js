@@ -310,7 +310,7 @@ async function abPdf(titol, o) {
   doc.setFont('helvetica', 'normal').setFontSize(10); const l = doc.splitTextToSize(pdfT([o.codi, o.nom].filter(Boolean).join(' · ') + '\n' + [o.client, o.ubicacio].filter(Boolean).join(' · ')), 180); doc.text(l, 14, y + 7);
   return { doc, y: y + 9 + l.length * 5 };
 }
-const abTaula = (P, head, body) => { P.doc.autoTable({ startY: P.y, head: [head.map(pdfT)], body: body.map((r) => r.map((c) => (typeof c === 'string' ? pdfT(c) : c))), margin: { left: 14, right: 14 }, styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 1.8, overflow: 'linebreak' }, headStyles: { fillColor: [22, 32, 42] }, theme: 'grid' }); P.y = P.doc.lastAutoTable.finalY + 9; };
+const abTaula = (P, head, body) => { P.doc.autoTable({ startY: P.y, head: head.some(Boolean) ? [head.map(pdfT)] : [], body: body.map((r) => r.map((c) => (typeof c === 'string' ? pdfT(c) : c))), margin: { left: 14, right: 14 }, styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 1.8, overflow: 'linebreak' }, headStyles: { fillColor: [22, 32, 42] }, theme: 'grid' }); P.y = P.doc.lastAutoTable.finalY + 9; };
 const abTit = (P, t) => { if (P.y > 262) { P.doc.addPage(); P.y = 18; } P.doc.setFont('helvetica', 'bold').setFontSize(12).text(pdfT(t), 14, P.y); P.y += 3; };
 const abNom = (s, n = 60) => String(s || '').replace(/[\\/:*?"<>|\n\r\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n).replace(/[. ]+$/, '');
 async function abZip(oid, vol, prog) {
