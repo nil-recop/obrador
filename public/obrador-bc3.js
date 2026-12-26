@@ -66,7 +66,7 @@ const ObradorBC3 = (() => {
         const qq = q * x.f * x.r;
         if ((D.get(x.c) || []).length && !esMO(c)) { vist.add(x.c); descomp(x.c, qq, vist, o); vist.delete(x.c); continue; }
         const imp = qq * (isFinite(c.preu) ? c.preu : 0);
-        if (esMO(c)) { o.mo += imp; if (/^h/i.test(c.ut)) o.hores += qq; } else if (esMaq(c)) o.maq += imp; else o.mat += imp;
+        if (esMO(c)) { o.mo += imp; if (/^h/i.test(c.ut)) o.hores += qq; } else if (esMaq(c)) o.maq += imp; else { o.mat += imp; if (o.noms && c.res && o.noms.length < 25 && !o.noms.includes(c.res)) o.noms.push(c.res); }
       }
       return o;
     }
@@ -82,10 +82,10 @@ const ObradorBC3 = (() => {
           vist.add(x.c); recorre(x.c, ruta.concat(neteja(`${x.c} ${c.res}`)), vist); vist.delete(x.c); continue;
         }
         const m = Mm.get(k + '\\' + x.c), am = isFinite(m) ? m : x.f * x.r, pv = preuDe(x.c), cap = ruta.join(' › ');
-        const d = descomp(x.c, 1, new Set([x.c]), { mo: 0, mat: 0, maq: 0, hores: 0 });
+        const d = descomp(x.c, 1, new Set([x.c]), { mo: 0, mat: 0, maq: 0, hores: 0, noms: [] });
         importFull += am * pv;
         out.push({ codi: x.c, descripcio: (c.res || Tt.get(x.c) || x.c).slice(0, 600), text: (Tt.get(x.c) || '').slice(0, 4000), unitat: c.ut, amidament: r4(am), ambAmid: isFinite(m), preuVenda: r4(pv), capitol: cap,
-          horesUnit: r4(d.hores), moUnit: r4(d.mo), matUnit: r4(d.mat), maqUnit: r4(d.maq) });
+          horesUnit: r4(d.hores), moUnit: r4(d.mo), matUnit: r4(d.mat), maqUnit: r4(d.maq), materials: d.noms });
       }
     }
     recorre(arrel, [], new Set([arrel]));
@@ -136,6 +136,7 @@ if (typeof document !== 'undefined') {
         horesUnit: p.horesUnit, moUnit: p.moUnit, matUnit: p.matUnit, maqUnit: p.maqUnit, origen: 'BC3' };
       if (p.text && p.text !== p.descripcio) rec.text = p.text;
       if (p.capitol) rec.capitol = p.capitol;
+      if ((p.materials || []).length) rec.materials = p.materials;
       if (mc === 'desc') rec.costUnit = Math.round((p.moUnit + p.matUnit + p.maqUnit) * 10000) / 10000;
       else if (mc === 'pct') rec.costUnit = Math.round(p.preuVenda * pc * 10000) / 10000;
       if (IMP.mk === 'modificats' && !old) Object.assign(rec, { estat: 'Proposat', data: today(), num: rec.codi, import: r2(rec.amidament * rec.preuVenda), cost: r2(rec.amidament * (rec.costUnit || 0)) });
