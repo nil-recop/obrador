@@ -63,6 +63,7 @@ openForm = function (mk, id, def) { _openP(mk, id, def); capLlista(); fitxaParti
 function fitxaPartida() {
   const fm = $('#frm'); if (!fm || !['partides', 'modificats'].includes(fm.dataset.mk)) return;
   const mk = fm.dataset.mk, p = fm.dataset.id ? S[mk].find((x) => x.id === fm.dataset.id) : null, E = fm.elements;
+  if (mk === 'partides') { const h = $('#drawerHost h3'); if (h) h.textContent = ''; } // la fitxa de la partida no porta títol a dalt
   const d = E.descripcio;
   if (d && d.tagName === 'INPUT') { const t = document.createElement('textarea'); t.id = d.id; t.name = d.name; t.className = 'desc-p'; t.value = d.value; t.disabled = d.disabled; t.rows = 6; d.replaceWith(t); }
   if (E.unitat && /^uds?\.?$/i.test(E.unitat.value)) { const o = [...E.unitat.options].find((x) => x.value === 'ut'); if (o) { E.unitat.value = 'ut'; [...E.unitat.options].filter((x) => /^uds?\.?$/i.test(x.value)).forEach((x) => x.remove()); } }
