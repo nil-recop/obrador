@@ -1,4 +1,4 @@
-/* ASBUILT: recull de la documentació final de cada obra, organitzada per materials.
+/* ASBUILT: pestanya de cada obra que recull la documentació final, organitzada per materials.
    - Materials: surten sols dels textos de les partides i contradictòries aprovades, i dels documents del projecte que es llegeixen aquí (obrador-materials.js).
      Un material és una sola línia encara que surti a moltes partides. Cadascun té fitxa tècnica, marcatge CE i garantia o certificat.
      Els que només surten al projecte queden per revisar; es poden afegir a mà, canviar de nom, ajuntar i treure.
@@ -19,6 +19,8 @@
 .ab-bloc{display:flex;flex-direction:column;gap:8px}.ab-bloc>h4{margin:0;font-size:14px}
 .ab-tria{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;padding:7px 10px;border-bottom:1px solid var(--line)}.ab-tria:last-child{border-bottom:0}.ab-tria small{display:block;color:var(--muted)}
 .ab-tries{border:1px solid var(--line);border-radius:6px}.ab-tries.alt{max-height:280px;overflow:auto}
+.ab-cap{display:flex;gap:12px 20px;align-items:center;flex-wrap:wrap;padding:12px 16px;margin-bottom:14px}.ab-res{display:flex;gap:6px 20px;align-items:center;flex-wrap:wrap;flex:1 1 320px;font-size:14px}.ab-pct{width:170px}.ab-bts{display:flex;gap:8px;flex-wrap:wrap}
+.ab-seg{flex-wrap:wrap;margin-bottom:14px;max-width:100%}
 .ab-text{min-height:210px!important;font-size:13.5px}`; document.head.append(s); })();
 
 const AB_TIPUS = [['ft', 'Fitxa tècnica'], ['ce', 'Marcatge CE'], ['ga', 'Garantia o certificat']];
@@ -100,41 +102,28 @@ async function abDesa(oid, ref, f) {
 /* El mateix per a un material: s'hi guarda el nom, el grup i els documents, perquè no es perdi si després canvia la partida */
 const abDesaRef = (oid, ref, f) => { const m = ref.startsWith('m-') ? abMat(oid, ref.slice(2)) : null; return abDesa(oid, ref, (r) => { if (m) { r.n = m.n0; r.g = m.g; r.dd = m.dd; } f(r); }); };
 
-/* ---------- Pantalla ---------- */
-const AB = { tab: 'materials', q: '', estat: '' };
+/* ---------- Pestanya de l'obra ---------- */
+const AB = { oid: '', tab: 'materials', q: '', estat: '' };
 const abPot = () => !['encarregat', 'rrhh', 'tecnic_estudis'].includes(rolMeu());
-ADMINISTRATIU_VEU.add('asbuilt');
-if (typeof admPotMenu === 'function') { const _apmAb = admPotMenu; admPotMenu = function (k) { return k === 'asbuilt' ? abPot() : _apmAb(k); }; }
-navAfegeix('Obres', ['asbuilt', 'ASBUILT', 'M4 5a2 2 0 0 1 2-2h9l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM14 3v6h6M8 14l3 3 5-5'], 'diari');
-DEPT.asbuilt = 'Obres';
-const _routeAb = route;
-route = function () { const h = decodeURIComponent(location.hash.slice(1)); return h === 'asbuilt' ? { v: 'asbuilt' } : h.startsWith('asbuilt-') ? { v: 'asbuilt', id: h.slice(8) } : _routeAb(); };
-const _viewAb = viewHtml;
-viewHtml = function (r) {
-  if (r.v !== 'asbuilt') return _viewAb(r);
-  if (!abPot()) return '<div class="head"><div><h1>Sense accés</h1></div></div><div class="empty">El teu rol no dona accés a aquesta part.</div>';
-  if (!LOCAL && !COLS.every((c) => loaded[c])) return '<div class="loading">Carregant dades de l\'empresa…</div>';
-  if (!r.id) return abLlista();
-  const o = obra(r.id);
-  return o && obraVisible(o) ? abObra(o) : '<div class="empty"><b>No s\'ha trobat aquesta obra</b><a class="btn" href="#asbuilt">Torna a ASBUILT</a></div>';
+/* Pestanya «ASBUILT» de l'obra, al final de totes. La resta de la pàgina és la de sempre: només es canvia el que hi ha sota les pestanyes. */
+const _obraAb = obraHtml;
+obraHtml = function (id) {
+  const o = obra(id), on = V.obraTab === 'asbuilt'; if (!o || !abPot()) { if (on) V.obraTab = 'control'; return _obraAb(id); }
+  let h; if (on) V.obraTab = 'resum'; try { h = _obraAb(id); } finally { if (on) V.obraTab = 'asbuilt'; }
+  const i = h.indexOf('<div class="tabs" role="tablist">'), j = i < 0 ? -1 : h.indexOf('</div>', i); if (j < 0) return h; // les obres d'una UTE a l'empresa sòcia no tenen pestanyes
+  const tab = `<button role="tab" aria-selected="${on}" class="${on ? 'on' : ''}" data-act="otab" data-v="asbuilt">ASBUILT</button>`;
+  if (!on) return h.slice(0, j) + tab + h.slice(j);
+  if (AB.oid !== id) { AB.oid = id; AB.tab = 'materials'; AB.q = AB.estat = ''; }
+  return h.slice(0, i) + h.slice(i, j).replace('aria-selected="true" class="on"', 'aria-selected="false" class=""') + tab + '</div>' + (!LOCAL && !COLS.every((c) => loaded[c]) ? '<div class="loading">Carregant dades de l\'empresa…</div>' : abObra(o));
 };
-function abLlista() {
-  const ord = ['Recepció provisional', 'En execució', 'Aturada', 'Preparació', 'Tancada'], obs = obresVisibles().filter((o) => o.estat !== 'Licitació' && !o.ute).sort((a, b) => ord.indexOf(a.estat) - ord.indexOf(b.estat) || String(a.codi).localeCompare(String(b.codi)));
-  return `<div class="head"><div><div class="eyebrow">Obres</div><h1>ASBUILT</h1></div></div>
-  ${obs.length ? `<div class="tw"><table><thead><tr><th>Obra</th><th>Estat</th><th>Documentació rebuda</th><th class="num">Falten</th><th class="num">Demanats</th><th class="num">Diari</th><th class="num">Actes</th></tr></thead><tbody>
-  ${obs.map((o) => { const c = abCompta(abDocs(o.id)); return `<tr data-act="abObre" data-id="${esc(o.id)}"><td class="t-main"><div class="code">${esc(o.codi || '')}</div>${esc(o.nom || '')}</td><td>${pill(o.estat)}</td><td>${progHtml(c.pct)}</td><td class="num">${c.falta || '—'}</td><td class="num">${c.dem || '—'}${c.tard ? `<span class="l2" style="color:var(--bad)">${c.tard} fora de termini</span>` : ''}</td><td class="num">${abDiari(o.id).length || '—'}</td><td class="num">${abActes(o.id).length || '—'}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty"><b>Cap obra</b>No tens cap obra assignada.</div>'}`;
-}
 function abObra(o) {
-  const ds = abDocs(o.id), c = abCompta(ds), di = abDiari(o.id), fora = abFora(o.id), ac = abActes(o.id), fotos = sum(di.filter((x) => !fora.has(x.id)), (x) => (x.fotos || []).filter(abFit).length), sa = abSenseActa(o.id).length;
-  const kp = (l, v, s, col) => `<div class="kpi"><div class="l">${l}</div><div class="v"${col ? ` style="color:var(--${col})"` : ''}>${v}</div><div class="s">${s}</div></div>`;
+  const ds = abDocs(o.id), c = abCompta(ds), sa = abSenseActa(o.id).length;
   const pend = (f) => ds.filter((x) => f(x) && !['Rebuda', 'No cal'].includes(x.e)).length;
   const tabs = [['materials', 'Materials', pend((x) => x.m)], ['general', 'Documentació general', pend((x) => !x.m)], ['diari', "Diari d'obra", 0], ['actes', 'Actes de visita', sa]];
   const cos = AB.tab === 'general' ? abGeneral(o) : AB.tab === 'diari' ? abDiariHtml(o) : AB.tab === 'actes' ? abActesHtml(o) : abMaterials(o);
-  return `<div class="crumb"><a href="#asbuilt">ASBUILT</a> / <a href="#obra-${esc(o.id)}">Obra ${esc(o.codi || '')}</a></div>
-  <div class="head"><div><h1>${esc(o.nom || '')}</h1></div>${pill(o.estat)}<span class="sp"></span>
-   ${CANWRITE ? `<button class="btn" data-act="abDemana" data-id="${esc(o.id)}">Demana el que falta</button>` : ''}<button class="btn pri" data-act="abGenera" data-id="${esc(o.id)}">Genera l'ASBUILT</button></div>
-  <div class="kpis">${kp('Documentació rebuda', c.pct + '%', `${c.reb} de ${c.tot} documents`)}${kp('Falten per demanar', c.falta, 'Documents', c.falta ? 'bad' : 'ok')}${kp('Demanats', c.dem, c.tard ? `${c.tard} fora de termini` : 'Pendents de rebre', c.tard ? 'bad' : '')}${kp('Diari i actes', `${di.length} · ${ac.length}`, `${di.length} dies de diari, ${fotos} fotos, ${ac.length} ${ac.length === 1 ? 'acta' : 'actes'}`)}</div>
-  <div class="tabs" role="tablist">${tabs.map(([k, l, n]) => `<button role="tab" aria-selected="${k === AB.tab}" class="${k === AB.tab ? 'on' : ''}" data-act="abTab" data-v="${k}">${l}${n ? ` <span class="code">${n}</span>` : ''}</button>`).join('')}</div>${cos}`;
+  return `<section class="panel ab-cap"><div class="ab-res"><div class="ab-pct">${progHtml(c.pct)}</div><span><b>${c.reb}</b> de ${c.tot} documents rebuts</span>${c.falta ? `<span style="color:var(--bad)"><b>${c.falta}</b> per demanar</span>` : ''}${c.dem ? `<span><b>${c.dem}</b> demanats</span>` : ''}${c.tard ? `<span style="color:var(--bad)"><b>${c.tard}</b> fora de termini</span>` : ''}</div>
+   <div class="ab-bts">${CANWRITE ? `<button class="btn" data-act="abDemana" data-id="${esc(o.id)}">Demana el que falta</button>` : ''}<button class="btn pri" data-act="abGenera" data-id="${esc(o.id)}">Genera l'ASBUILT</button></div></section>
+  <div class="seg ab-seg" role="group" aria-label="Apartats de l'ASBUILT">${tabs.map(([k, l, n]) => `<button aria-pressed="${k === AB.tab}" class="${k === AB.tab ? 'on' : ''}" data-act="abTab" data-v="${k}">${l}${n ? ` (${n})` : ''}</button>`).join('')}</div>${cos}`;
 }
 const abOrigen = (m) => { const c = m.ps.map((x) => x.p.codi || (x.mk === 'modificats' ? 'Contradictòria' : 'Sense codi')); return c.length ? esc(c.slice(0, 3).join(', ')) + (c.length > 3 ? ` i ${c.length - 3} més` : '') : '<span class="muted">—</span>'; };
 const abPag = (r) => { const l = r.pgs || []; return l.length ? `pàg. ${l.slice(0, 5).join(', ')}${l.length > 5 ? '…' : ''}` : ''; };
@@ -359,8 +348,7 @@ async function abZip(oid, vol, prog) {
 /* ---------- Esdeveniments ---------- */
 document.addEventListener('click', async (e) => {
   const a = e.target.closest('[data-act]'); if (!a) return; const t = a.dataset.act, d = a.dataset;
-  if (t === 'abObre') { AB.tab = 'materials'; AB.q = AB.estat = ''; location.hash = 'asbuilt-' + d.id; }
-  else if (t === 'abTab') { AB.tab = d.v; paint(); }
+  if (t === 'abTab') { AB.tab = d.v; paint(); }
   else if (t === 'abMat') abMatObre(d.o, d.k);
   else if (t === 'abMatDesa') {
     const m = abMat(d.o, d.k), n = $('#abm-n').value.trim(), ma = $('#abm-m').value.trim(), pr = $('#abm-p').value.trim(), al = ($('#abm-a') || {}).value; if (!n) { toast('Escriu el nom del material.'); return; }
