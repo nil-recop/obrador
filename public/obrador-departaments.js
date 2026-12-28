@@ -218,7 +218,9 @@ openForm = function (mk, id, def) {
     if (!el.value && q) { const l = (q.linies || []).find((x) => x.tipus === tipus && String(x.nom || '').trim()); if (l) el.value = l.nom; } });
 };
 
-/* ---------- Visor: el document s'obre en una pestanya nova, en PDF ---------- */
+/* ---------- Visor: el document s'obre en una pestanya nova, en PDF ----------
+   Amb op.baixa, la pestanya porta els seus botons de descarregar i imprimir: el visor del navegador
+   desa els documents generats aquí amb un codi en lloc del nom. */
 async function imgAPdf(b) {
   const J = await jsPdf(), u = URL.createObjectURL(b);
   try {
@@ -231,11 +233,11 @@ async function imgAPdf(b) {
   } finally { URL.revokeObjectURL(u); }
 }
 const _visorModal = visor;
-visor = function (nom, dona) {
+visor = function (nom, dona, op = {}) {
   let w = null; try { w = window.open('', '_blank'); } catch (x) { w = null; }
-  if (!w) { toast('El navegador no ha deixat obrir una pestanya nova: el document s\'obre aquí.'); return _visorModal(nom, dona); }
+  if (!w) { toast('El navegador no ha deixat obrir una pestanya nova: el document s\'obre aquí.'); return _visorModal(nom, dona, op); }
   const D = w.document;
-  D.open(); D.write('<!doctype html><html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title></title><style>html,body{margin:0;height:100%;background:#3a3a3a;color:#eee;font:15px system-ui,sans-serif}iframe{border:0;width:100%;height:100%;display:block}.m{padding:40px 16px;text-align:center}a{color:#9cf}.x{overflow:auto;height:100%;box-sizing:border-box;padding:12px}.x table{border-collapse:collapse;background:#fff;color:#111;font-size:13px;margin-bottom:16px}.x td{border:1px solid #ccc;padding:3px 6px;white-space:nowrap}h3{margin:8px 0}</style></head><body><div class="m">Carregant…</div></body></html>'); D.close();
+  D.open(); D.write('<!doctype html><html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title></title><style>html,body{margin:0;height:100%;background:#3a3a3a;color:#eee;font:15px system-ui,sans-serif}iframe{border:0;width:100%;height:100%;display:block}.m{padding:40px 16px;text-align:center}a{color:#9cf}.ab{display:flex;gap:8px;align-items:center;height:44px;box-sizing:border-box;padding:0 12px}.ab span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ab a,.ab button{font:inherit;color:#eee;background:#555;border:0;border-radius:6px;padding:6px 12px;text-decoration:none;cursor:pointer;white-space:nowrap}.ab+iframe{height:calc(100% - 44px)}.x{overflow:auto;height:100%;box-sizing:border-box;padding:12px}.x table{border-collapse:collapse;background:#fff;color:#111;font-size:13px;margin-bottom:16px}.x td{border:1px solid #ccc;padding:3px 6px;white-space:nowrap}h3{margin:8px 0}</style></head><body><div class="m">Carregant…</div></body></html>'); D.close();
   D.title = nom;
   (async () => {
     let url = null;
@@ -246,7 +248,14 @@ visor = function (nom, dona) {
       if (w.closed) return;
       if (t === 'application/pdf' || /^image\/|^video\/|^text\/|json/.test(t)) {
         url = URL.createObjectURL(b);
-        const f = D.createElement('iframe'); f.title = nom; f.src = url; D.body.replaceChildren(f);
+        const f = D.createElement('iframe'); f.title = nom; f.src = url;
+        if (op.baixa && t === 'application/pdf') {
+          f.src = url + '#toolbar=0';
+          const ab = D.createElement('div'), n = D.createElement('span'), a = D.createElement('a'), p = D.createElement('button'); ab.className = 'ab';
+          n.textContent = nom; a.textContent = 'Descarrega'; a.href = url; a.download = nom;
+          p.type = 'button'; p.textContent = 'Imprimeix'; p.onclick = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (x) { w.open(url, '_blank'); } };
+          ab.append(n, p, a); D.body.replaceChildren(ab, f);
+        } else D.body.replaceChildren(f);
       } else if (/^(xlsx|xls|ods|csv)$/.test(e)) {
         const X = await ObradorLectura.xlsx(), wb = X.read(await b.arrayBuffer(), { type: 'array' });
         const div = D.createElement('div'); div.className = 'x';

@@ -393,6 +393,7 @@ async function cpPdf() {
   doc.autoTable({ startY: y, margin: { left: MX + 200 }, tableWidth: Math.min(90, W - MX - (MX + 200)), theme: 'grid', styles: { fontSize: 7.5, cellPadding: 1.2, lineColor: 0, lineWidth: 0.2, textColor: 0, halign: 'center' },
     body: [[{ content: 'VALIDACIÓ I SIGNATURES', colSpan: 3, styles: { fontStyle: 'bold' } }], [{ content: "CAP D'OBRA", styles: { fontStyle: 'bold' } }, { content: "CAP D'ÀREA", styles: { fontStyle: 'bold' } }, { content: 'DIRECCIÓ GENERAL', styles: { fontStyle: 'bold' } }], [{ content: '', styles: { minCellHeight: 18 } }, '', ''], ['DATA: ' + fmtD(d.data), 'DATA:', 'DATA:']] });
   const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); neg(0); doc.setFontSize(6.5).setTextColor(110).text(`Data d'impressió: ${fmtD(today())}   ${i} / ${n}`, MX, doc.internal.pageSize.getHeight() - 5); doc.setTextColor(0); }
+  doc.setProperties({ title: x.nom });
   return { blob: doc.output('blob'), nom: x.nom + '.pdf' };
 }
 /* Excel amb el mateix format que el model de RèCOP (full COMP): com a mínim 4 columnes de proveïdor, 9 files de partides i 7 d'ajudes.
@@ -519,7 +520,7 @@ async function cpDoc(t) {
   toast('Preparant el document…');
   let r; try { r = await (t === 'pdf' ? cpPdf() : cpXls()); } catch (e) { console.error(e); toast('No s\'ha pogut generar el document. Comprova la connexió.'); return; }
   if (t !== 'pdf') { baixaBlob(r.blob, r.nom); toast('Excel descarregat.'); return; }
-  visor(r.nom, async () => r.blob);
+  visor(r.nom, async () => r.blob, { baixa: true });
 }
 
 /* ---------- Accions ---------- */
