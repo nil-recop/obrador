@@ -144,6 +144,23 @@ posa('ofertes', 'cmp1', { num: 'CM.1', nom: 'Repicat i estucat', obraId: 'o2', e
   { id: 'l3', pid: '', codi: '4', desc: 'Bastida tubular', am: 1, ut: 'PA', pem: 9000, obj: 6000 }],
   prov: [{ id: 'pv1', nom: 'Façanes Nord', docs: ['fo1'], pr: {}, ajv: {} }, { id: 'pv2', nom: 'Estucats Sud', docs: ['fo2'], pr: { l1: 11, l2: 27, l3: 5500 }, ajv: {} }] });
 window.IA_CRIDES = []; window.IA_RESP = {};
+// ?repassos: plànol de dues pàgines i repassos a l'obra o1 (obrador-repassos.js)
+const PLANOL = {};
+if (new URLSearchParams(location.search).has('repassos')) {
+  for (const [k, f, t] of [['rppl', 'planol-prova.pdf', 'application/pdf'], ['rpf1', 'foto-esquerda.jpg', 'image/jpeg'], ['rpf2', 'foto-rajola.jpg', 'image/jpeg'], ['rpf3', 'foto-fet.jpg', 'image/jpeg']]) PLANOL[k] = new Blob([await (await real(f)).arrayBuffer()], { type: t });
+  const fx = (id, nom, carpeta, asset, tipus) => posa('fitxers', id, { nom, owner: 'o1', carpeta, versions: [{ asset, nom, tipus, mida: 1000, data: dia(-9) }] });
+  fx('rpl', 'Plantes primera i segona.pdf', '01 Projecte i plànols', 'rppl', 'application/pdf'); fx('rplec', 'Plec de condicions tècniques.pdf', '01 Projecte i plànols', 'rppl', 'application/pdf');
+  fx('ff1', 'Esquerda.jpg', "06 Fotografies d'obra", 'rpf1', 'image/jpeg'); fx('ff2', 'Rajola.jpg', "06 Fotografies d'obra", 'rpf2', 'image/jpeg'); fx('ff3', 'Paret acabada.jpg', "06 Fotografies d'obra", 'rpf3', 'image/jpeg');
+  ['Pintures Montseny SL', 'Paviments Rovira SL', 'Fusteria Camps'].forEach((nom, i) => posa('tercers', 'trp' + i, { nom, tipus: 'Subcontractista' }));
+  const rp = (num, titol, lloc, industrial, termini, estat, pag, x, y, ex) => posa('repassos', 'rp' + num, { obraId: 'o1', num, titol, lloc, industrial, termini, estat, planolId: 'rpl', v: 1, pag, x, y, fotos: [], fotosFet: [], notes: '', hist: [{ d: dia(-6) + 'T09:00:00Z', qui: 'Joan Prova', t: 'Creat' }], ...(ex || {}) });
+  rp(1, 'Esquerda a la paret de la sala', 'Planta 1a, habitatge A', 'Pintures Montseny SL', dia(-2), 'Obert', 1, .165, .37, { fotos: ['ff1'], notes: 'Obrir, posar malla i repintar tot el pany.' });
+  rp(2, 'Rajola trencada al costat de la dutxa', 'Planta 1a, bany de l\'habitatge A', 'Paviments Rovira SL', dia(5), 'Obert', 1, .295, .67, { fotos: ['ff2'] });
+  rp(3, 'La porta frega amb el paviment', 'Planta 1a, habitatge B', 'Fusteria Camps', dia(3), 'Per comprovar', 1, .625, .5);
+  rp(4, 'Falten els embellidors dels endolls', 'Planta 1a, menjador B', '', dia(8), 'Obert', 1, .63, .3);
+  rp(5, 'Taca d\'humitat al sostre', 'Planta 1a, dormitori 1 B', 'Pintures Montseny SL', dia(6), 'Obert', 1, .83, .69);
+  rp(6, 'Sòcol mal tallat al replà', 'Planta 1a, replà', 'Paviments Rovira SL', dia(-1), 'Tancat', 1, .48, .53, { fotosFet: ['ff3'] });
+  rp(7, 'Segellar la finestra', 'Planta 2a, sala A', 'Fusteria Camps', dia(9), 'Obert', 2, .19, .24);
+}
 const js = (d, s = 200) => new Response(JSON.stringify(d), { status: s });
 const tk = () => 'x.' + btoa(JSON.stringify({ sub: uid })) + '.y';
 window.fetch = async (u, o = {}) => {
@@ -168,7 +185,7 @@ window.fetch = async (u, o = {}) => {
   if (p.endsWith('obrador_empremta')) return js([...files.values()].map((x) => x.id + x.versio).join());
   if (p.startsWith('/storage/v1/object/sign')) return js(b.paths.map((x) => ({ path: x, signedURL: '/object/sign/obrador/' + x + '?token=t' })));
   if (p.startsWith('/storage/v1/object/authenticated/') && p.includes('/as-')) return new Response(new Blob(['%PDF-1.4 prova'], { type: 'application/pdf' }));
-  if (p.startsWith('/storage/v1/object/authenticated/')) return new Response(window.PUJATS[p.split('/').pop()] || 'no', { status: window.PUJATS[p.split('/').pop()] ? 200 : 404 });
+  if (p.startsWith('/storage/v1/object/authenticated/')) return new Response(window.PUJATS[p.split('/').pop()] || PLANOL[p.split('/').pop()] || 'no', { status: window.PUJATS[p.split('/').pop()] || PLANOL[p.split('/').pop()] ? 200 : 404 });
   if (p.startsWith('/storage/') && m === 'POST') window.PUJATS[p.split('/').pop()] = o.body;
   if (p.startsWith('/storage/')) return js({});
   if (p.endsWith('obrador_docs')) {
