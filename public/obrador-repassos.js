@@ -15,6 +15,7 @@ const rpObra = () => { const r = route(); return r.v === 'obra' ? r.id : ''; };
 const rpDe = (oid) => S.repassos.filter((r) => r.obraId === oid).sort((a, b) => (+a.num || 0) - (+b.num || 0));
 const rpTard = (r) => r.estat !== 'Tancat' && r.termini && r.termini < today();
 const rpNom = () => (ME && ME.name) || '';
+const rpSituat = (r) => r.x != null && !!r.planolId; // els que surten d'una acta poden no tenir encara lloc al plànol
 const rpOrd = (r) => `<span style="white-space:nowrap;${rpTard(r) ? 'color:var(--bad);font-weight:600' : ''}">${r.termini ? fmtD(r.termini) : '—'}</span>`;
 const rpTipus = (f) => { const v = f && curVer(f); return !v || !v.asset ? '' : /pdf/.test(v.tipus || '') || fext(v.nom || f.nom) === 'pdf' ? 'pdf' : /^image\/(png|jpe?g|webp|gif)/.test(v.tipus || '') ? 'img' : ''; };
 /* Plànols de l'obra; els plecs, memòries i amidaments de la mateixa carpeta surten a part */
@@ -39,6 +40,7 @@ function rpFiltra(oid) {
 .rp-full{position:relative;margin:0 auto;background:#fff}.rp-full canvas{display:block;width:100%;height:100%}.rp-marca .rp-full{cursor:crosshair}
 .rp-pin{position:absolute;transform:translate(-50%,-50%);min-width:28px;height:28px;padding:0 6px;border-radius:14px;border:2px solid #fff;background:var(--tone);color:#fff;font:700 13px/1 var(--f-body);font-variant-numeric:tabular-nums;cursor:pointer;box-shadow:0 1px 5px rgba(0,0,0,.45)}
 .rp-pin:hover,.rp-pin.on{z-index:2;outline:3px solid var(--accent)}.rp-pin.t-bad{--tone:#B53A2E}.rp-pin.t-warn{--tone:#9A6210}.rp-pin.t-ok{--tone:#2D7A4C}.rp-marca .rp-pin{pointer-events:none;opacity:.55}
+.rp-pin.auto{border-style:dashed;border-color:#1B1B1B}
 .rp-llista{max-height:min(75vh,810px);overflow:auto}.rp-n{display:inline-grid;place-items:center;min-width:26px;height:22px;padding:0 5px;border-radius:11px;background:var(--tone);color:var(--surface);font-weight:700;font-size:12px;font-variant-numeric:tabular-nums;flex:none}
 .rp-fotos{display:flex;gap:8px;flex-wrap:wrap}.rp-foto{position:relative;width:96px;height:96px;border-radius:5px;overflow:hidden;background:var(--sunk);border:1px solid var(--line)}.rp-foto>button:first-child{border:0;padding:0;background:none;width:100%;height:100%;cursor:pointer}.rp-foto img{width:100%;height:100%;object-fit:cover;display:block}.rp-foto .treu{position:absolute;top:3px;right:3px;width:26px;height:26px;border-radius:13px;border:0;background:rgba(0,0,0,.65);color:#fff;cursor:pointer}
 .rp-mini{height:190px;flex:none;overflow:hidden;border:1px solid var(--line);border-radius:5px;background:#fff;position:relative}.rp-mini canvas{display:block;width:100%;height:100%}
@@ -76,20 +78,21 @@ function rpHtml(oid) {
 function rpTaula(l, tots) {
   if (!l.length) return `<div class="panel"><div class="empty"><b>${tots.length ? 'Cap repàs amb aquests filtres' : 'Encara no hi ha cap repàs'}</b></div></div>`;
   return `<div class="tw"><table><thead><tr><th>Núm.</th><th>Què cal repassar</th><th>Lloc</th><th>Industrial</th><th>Termini</th><th class="num">Fotos</th><th>Estat</th></tr></thead><tbody>
-  ${l.map((r) => `<tr tabindex="0" data-act="rpObre" data-id="${esc(r.id)}"><td class="code">${esc(r.num)}</td><td class="t-main">${esc(r.titol)}</td><td>${esc(r.lloc || '—')}</td><td>${esc(r.industrial || '—')}</td><td>${rpOrd(r)}</td><td class="num">${(r.fotos || []).length + (r.fotosFet || []).length || '—'}</td><td>${pill(r.estat)}</td></tr>`).join('')}</tbody></table></div>`;
+  ${l.map((r) => `<tr tabindex="0" data-act="rpObre" data-id="${esc(r.id)}"><td class="code">${esc(r.num)}</td><td class="t-main">${esc(r.titol)}</td><td>${esc(r.lloc || '—')}${rpSituat(r) ? '' : `<br><span class="small" style="color:var(--warn)">Per situar</span>`}</td><td>${esc(r.industrial || '—')}</td><td>${rpOrd(r)}</td><td class="num">${(r.fotos || []).length + (r.fotosFet || []).length || '—'}</td><td>${pill(r.estat)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function rpPlanol(l, pls, tots, puja, op) {
   if (!pls.length) return `<div class="panel"><div class="empty"><b>Aquesta obra encara no té cap plànol</b>Els plànols en PDF o imatge de la carpeta «${esc(CARP_OBRA[0])}» surten aquí.<div style="margin-top:12px">${puja}</div></div></div>`;
-  const f = pls.find((p) => p.id === RP.planol), aqui = l.filter((r) => r.planolId === f.id), altres = l.filter((r) => r.planolId !== f.id);
-  const opP = (p) => { const n = l.filter((r) => r.planolId === p.id).length; return op(p.id, rpNomPl(p) + (n ? ` (${n})` : ''), f.id); };
+  const f = pls.find((p) => p.id === RP.planol), sit = l.filter(rpSituat), per = l.filter((r) => !rpSituat(r)), aqui = sit.filter((r) => r.planolId === f.id), altres = sit.filter((r) => r.planolId !== f.id);
+  const opP = (p) => { const n = sit.filter((r) => r.planolId === p.id).length; return op(p.id, rpNomPl(p) + (n ? ` (${n})` : ''), f.id); };
   const dib = pls.filter((p) => !RP_TEXT.test(p.nom)), txt = pls.filter((p) => RP_TEXT.test(p.nom));
   const fila = (r) => `<li tabindex="0" data-act="rpObre" data-id="${esc(r.id)}" class="t-${TONE[r.estat]}"><span class="rp-n">${esc(r.num)}</span><div class="tx">${esc(r.titol)}<small>${esc([r.lloc, r.industrial].filter(Boolean).join(' · ') || 'Sense industrial')}</small><small>${esc(r.estat)} · ${rpOrd(r)}${(+r.pag || 1) > 1 ? ` · pàg. ${+r.pag}` : ''}</small></div></li>`;
   return `<div class="rp-cos"><div class="rp-marc ${RP.marca ? 'rp-marca' : ''}"><div class="rp-barra"><select id="rp-pl" aria-label="Plànol">${dib.map(opP).join('')}${txt.length ? `<optgroup label="Altres documents">${txt.map(opP).join('')}</optgroup>` : ''}</select>
     <span id="rp-pags" style="display:inline-flex;gap:4px;align-items:center"></span><button class="btn sm" type="button" data-act="rpZoom" data-v="-1" aria-label="Allunya">−</button><button class="btn sm" type="button" data-act="rpZoom" data-v="1" aria-label="Apropa">+</button>${puja}</div>
-    ${RP.marca ? `<div class="rp-avis" role="status"><span>${RP.marca.id ? 'Toca el plànol on va ara aquest repàs.' : 'Toca el plànol on hi ha el repàs.'}</span><button class="btn sm" type="button" data-act="rpNoMarca">Cancel·la</button></div>` : ''}
+    ${RP.marca ? `<div class="rp-avis" role="status"><span>${RP.marca.id ? `Toca el plànol on va «${esc(RP.marca.titol || 'aquest repàs')}».` : 'Toca el plànol on hi ha el repàs.'}</span><button class="btn sm" type="button" data-act="rpNoMarca">Cancel·la</button></div>` : ''}
     <div class="rp-scroll" id="rp-scroll" tabindex="0" aria-label="Plànol"><div class="loading">Carregant el plànol…</div></div></div>
+    <div class="stack">${per.length ? `<section class="panel"><h2>Per situar al plànol<span class="sp"></span><span class="code">${per.length}</span></h2><ul class="alist">${per.map((r) => fila(r).replace('</li>', CANWRITE ? `<button class="btn sm" type="button" data-act="rpSitua" data-id="${esc(r.id)}">Situa</button></li>` : '</li>')).join('')}</ul></section>` : ''}
     <section class="panel"><h2>En aquest plànol<span class="sp"></span><span class="code">${aqui.length}</span></h2><div class="rp-llista">${aqui.length ? `<ul class="alist">${aqui.map(fila).join('')}</ul>` : '<div class="empty">Cap repàs per mostrar.</div>'}
-    ${altres.length ? `<div style="padding:10px 16px;border-top:1px solid var(--line)"><button class="btn sm" type="button" data-act="rpVista" data-v="llista">${altres.length === 1 ? 'N\'hi ha 1 més en altres plànols' : `N'hi ha ${altres.length} més en altres plànols`}</button></div>` : ''}</div></section></div>`;
+    ${altres.length ? `<div style="padding:10px 16px;border-top:1px solid var(--line)"><button class="btn sm" type="button" data-act="rpVista" data-v="llista">${altres.length === 1 ? 'N\'hi ha 1 més en altres plànols' : `N'hi ha ${altres.length} més en altres plànols`}</button></div>` : ''}</div></section></div></div>`;
 }
 
 /* ---------- Dibuix del plànol ---------- */
@@ -131,8 +134,8 @@ async function rpDibuixa() {
   if (RD.lk !== lk || !c) { try { c = await rpLlenc(x, RP.pag, px); } catch (e) { return; } if (!viu()) return; RD.llenc = c; RD.lk = lk; }
   const full = document.createElement('div'); full.className = 'rp-full'; full.id = 'rp-full'; full.style.width = w + 'px'; full.style.height = Math.round(w * c.height / c.width) + 'px';
   full.append(c);
-  rpFiltra(RP.obra).filter((r) => r.planolId === f.id && (+r.pag || 1) === RP.pag).forEach((r) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = `rp-pin t-${TONE[r.estat]}`; b.dataset.act = 'rpObre'; b.dataset.id = r.id; b.style.left = r.x * 100 + '%'; b.style.top = r.y * 100 + '%'; b.textContent = r.num;
+  rpFiltra(RP.obra).filter((r) => rpSituat(r) && r.planolId === f.id && (+r.pag || 1) === RP.pag).forEach((r) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = `rp-pin t-${TONE[r.estat]}${r.auto ? ' auto' : ''}`; b.dataset.act = 'rpObre'; b.dataset.id = r.id; b.style.left = r.x * 100 + '%'; b.style.top = r.y * 100 + '%'; b.textContent = r.num;
     b.setAttribute('aria-label', `Repàs ${r.num}: ${r.titol}, ${r.estat}`); b.title = r.titol; full.append(b);
   });
   const sx = RP.sx, sy = RP.sy; box.replaceChildren(full); box.scrollLeft = sx * box.scrollWidth; box.scrollTop = sy * box.scrollHeight;
@@ -155,9 +158,10 @@ function rpObre(id, pos) {
   const r = id ? S.repassos.find((x) => x.id === id) : null; if (id && !r) return;
   const d = RP.d = r ? { ...r, fotos: (r.fotos || []).slice(), fotosFet: (r.fotosFet || []).slice() } : { obraId: RP.obra, estat: 'Obert', titol: '', lloc: '', industrial: RP.ind && RP.ind !== '-' ? RP.ind : '', termini: addDays(7), notes: '', fotos: [], fotosFet: [], ...pos };
   RP.pujant = 0;
-  const ro = CANWRITE ? '' : 'disabled', f = S.fitxers.find((x) => x.id === d.planolId), nv = f ? (f.versions || []).length : 0;
+  const ro = CANWRITE ? '' : 'disabled', f = rpSituat(d) ? S.fitxers.find((x) => x.id === d.planolId) : null, nv = f ? (f.versions || []).length : 0;
   drawer(r ? `Repàs ${r.num}` : 'Nou repàs', `<div class="rp-mini" id="rp-mini"></div>
-  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:-6px"><span class="small" style="flex:1;min-width:140px">${esc(f ? rpNomPl(f) : 'El plànol ja no hi és')}${f && nv > (+d.v || 1) ? `<br><span style="color:var(--warn)">Marcat a la versió ${+d.v || 1} del plànol; ara hi ha la ${nv}.</span>` : ''}</span>${r && CANWRITE && f ? `<button class="btn sm" type="button" data-act="rpMou">Canvia la posició</button>` : ''}</div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:-6px"><span class="small" style="flex:1;min-width:140px">${esc(f ? rpNomPl(f) : rpSituat(d) ? 'El plànol ja no hi és' : 'Encara no és al plànol')}${f && d.auto ? '<br><span style="color:var(--warn)">Situat sol a partir de l\'acta. Comprova\'n el punt.</span>' : ''}${f && nv > (+d.v || 1) ? `<br><span style="color:var(--warn)">Marcat a la versió ${+d.v || 1} del plànol; ara hi ha la ${nv}.</span>` : ''}</span>${r && CANWRITE && f && d.auto ? '<button class="btn sm" type="button" data-act="rpBe">El punt és correcte</button>' : ''}${r && CANWRITE && (f || rpPlanols(d.obraId).length) ? `<button class="btn sm" type="button" data-act="rpMou">${f ? 'Canvia la posició' : 'Situa'}</button>` : ''}</div>
+  ${r && r.actaId && typeof acRef === 'function' ? acRef(r) : ''}
   <form id="rp-frm" class="fgrid" novalidate>
     <div class="fld w"><label for="rp-titol">Què cal repassar *</label><input id="rp-titol" name="titol" value="${esc(d.titol)}" autocomplete="off" ${ro}></div>
     <div class="fld"><label for="rp-lloc">Lloc</label><input id="rp-lloc" name="lloc" value="${esc(d.lloc || '')}" placeholder="Planta 2, bany" autocomplete="off" ${ro}></div>
@@ -241,7 +245,7 @@ async function rpToca(e) {
   RP.marca = null;
   if (!m.id) { paint(); rpObre(null, pos); return; }
   const r = S.repassos.find((x) => x.id === m.id); if (!r) { paint(); return; }
-  const { id, ...rest } = r; try { await save('repassos', id, { ...rest, ...pos }); toast(`Repàs ${r.num}: posició canviada.`); } catch (x) { /* ja s'ha avisat */ } paint();
+  const { id, ...rest } = r; try { await save('repassos', id, { ...rest, ...pos, auto: false }); toast(`Repàs ${r.num}: posició desada.`); } catch (x) { /* ja s'ha avisat */ } paint();
 }
 
 /* ---------- PDF per industrial: només els oberts, perquè els «per comprovar» l'industrial ja els ha fet ---------- */
@@ -263,7 +267,7 @@ async function rpPdf(ind, tots) {
   const ALT = 52;
   for (const r of l) {
     if (y + ALT > 282) { doc.addPage(); y = 16; }
-    doc.setDrawColor(200).setLineWidth(0.2).line(MX, y, W - MX, y); const f = S.fitxers.find((x) => x.id === r.planolId); let x = MX;
+    doc.setDrawColor(200).setLineWidth(0.2).line(MX, y, W - MX, y); const f = rpSituat(r) && S.fitxers.find((x) => x.id === r.planolId); let x = MX;
     if (f) { try { const c = await rpRetall(r, f, 720, 540); doc.addImage(c.toDataURL('image/jpeg', 0.85), 'JPEG', x, y + 4, 56, 42); doc.rect(x, y + 4, 56, 42); } catch (z) { /* plànol no disponible */ } }
     x += 61; const fs = (r.fotos || []).slice(0, 2), am = W - MX - x - (fs.length ? 38 : 0);
     neg(1); doc.setFontSize(11); let t = doc.splitTextToSize(pdfT(`${r.num}. ${r.titol}`), am).slice(0, 3), yy = y + 8; doc.text(t, x, yy); yy += t.length * 4.8 + 1; doc.setFontSize(9); neg(0);
@@ -288,7 +292,8 @@ document.addEventListener('click', async (e) => {
   else if (t === 'rpObre') rpObre(a.dataset.id);
   else if (t === 'rpEstat') { RP.d.estat = v; document.querySelectorAll('#rp-seg button').forEach((b) => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
   else if (t === 'rpTreu') { RP.d[a.dataset.t].splice(+a.dataset.i, 1); rpFotos(); }
-  else if (t === 'rpMou') { const d = RP.d; RP.marca = { id: d.id }; Object.assign(RP, { vista: 'planol', planol: d.planolId, pag: +d.pag || 1 }); closeDrawer(); paint(); }
+  else if (t === 'rpMou' || t === 'rpSitua') { const d = t === 'rpMou' ? RP.d : S.repassos.find((x) => x.id === a.dataset.id); RP.marca = { id: d.id, titol: d.titol }; Object.assign(RP, { vista: 'planol', ...(d.planolId ? { planol: d.planolId, pag: +d.pag || 1 } : {}) }); closeDrawer(); paint(); const s = $('#rp-scroll'); if (s) s.scrollIntoView({ block: 'nearest' }); }
+  else if (t === 'rpBe') { RP.d.auto = false; a.closest('div').querySelectorAll('span span').forEach((x) => { if (/acta/.test(x.textContent)) x.remove(); }); a.remove(); }
   else if (t === 'rpDesa') rpDesa();
   else if (t === 'rpDel') { if (!a.classList.contains('arm')) { a.classList.add('arm'); a.textContent = 'Confirma: elimina'; return; } const d = RP.d; try { await remove('repassos', d.id); } catch (x) { return; } logA(`Eliminat el repàs ${d.num} de ${obraTxt(d.obraId)}`); closeDrawer(); toast('Repàs eliminat.'); }
   else if (t === 'rpPdf') rpTriaPdf();

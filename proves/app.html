@@ -160,6 +160,8 @@ if (new URLSearchParams(location.search).has('repassos')) {
   rp(5, 'Taca d\'humitat al sostre', 'Planta 1a, dormitori 1 B', 'Pintures Montseny SL', dia(6), 'Obert', 1, .83, .69);
   rp(6, 'Sòcol mal tallat al replà', 'Planta 1a, replà', 'Paviments Rovira SL', dia(-1), 'Tancat', 1, .48, .53, { fotosFet: ['ff3'] });
   rp(7, 'Segellar la finestra', 'Planta 2a, sala A', 'Fusteria Camps', dia(9), 'Obert', 2, .19, .24);
+  PLANOL.rpac = new Blob([await (await real('acta-taula.pdf')).arrayBuffer()], { type: 'application/pdf' }); fx('rpa', 'Acta 04.pdf', '07 Actes i correspondència', 'rpac', 'application/pdf');
+  posa('recordatoris', 'rcp1', { obraId: 'o1', text: 'Demanar el certificat de la bastida', data: dia(-1), qui: 'Joan Prova', estat: 'Pendent', notes: '', hist: [] });
 }
 const js = (d, s = 200) => new Response(JSON.stringify(d), { status: s });
 const tk = () => 'x.' + btoa(JSON.stringify({ sub: uid })) + '.y';
